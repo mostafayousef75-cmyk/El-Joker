@@ -1554,6 +1554,8 @@
             }
         }
 
+        let cardLastOrder = {};
+
         function sortDeviceCards() {
             const container = document.getElementById('devices-grid');
             if (!container) return;
@@ -1567,13 +1569,18 @@
 
                 if (isActive) {
                     let activeRank = t.startTime ? Math.floor(t.startTime / 1000) : 1;
-                    cardElem.style.order = -2000000000 + activeRank;
+                    let newOrder = -2000000000 + activeRank;
+                    cardLastOrder[dev.id] = newOrder;
+                    cardElem.style.order = newOrder;
+                } else if (cardLastOrder[dev.id] !== undefined) {
+                    // يفضل ثابت في نفس مكانه فوق بعد الإغلاق أو إعادة الضبط
+                    cardElem.style.order = cardLastOrder[dev.id];
                 } else {
                     cardElem.style.order = baseIdx;
                 }
             });
         }
-
+        
         function stopTimer(devId) {
             let t = timerData[devId];
             if (!t) return;
