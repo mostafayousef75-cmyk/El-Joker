@@ -889,9 +889,10 @@
             }
         }
 
+        // الكارت الموقّف مؤقتاً يُعامل كأنه شغال ولن يُحرك عند الإيقاف أو الاستئناف
         function isCardActivelyRunning(devId) {
             const t = timerData[devId];
-            return Boolean(t && !t.isFinished && !t.isPaused && t.startTime > 0);
+            return Boolean(t && !t.isFinished && t.startTime > 0);
         }
 
         function recordDeviceRunOrder(devId) {
@@ -1778,6 +1779,7 @@
             } catch (e) {}
         }
 
+        // الإيقاف المؤقت والاستئناف يحافظان على مكان الكارت دون تحريكه كجلسة جديدة
         function stopTimer(devId) {
             let t = timerData[devId];
             if (!t) return;
@@ -1804,7 +1806,6 @@
                 updateDisplay(devId);
                 updateStopBtnState(devId, "▶️ استكمال", "btn-resume");
                 if (!t.isFinished) setCardState(devId, 'paused');
-                sortDeviceCards();
                 saveDeviceSession(devId);
             } else {
                 t.isPaused = false;
@@ -1815,12 +1816,9 @@
                     t.startTime = now - (t.seconds * 1000);
                 }
 
-                recordDeviceRunOrder(devId);
-
                 runInterval(devId);
                 updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
                 if (!t.isFinished) setCardState(devId, 'running');
-                sortDeviceCards();
                 saveDeviceSession(devId);
             }
         }
