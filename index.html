@@ -901,15 +901,7 @@
             return hasActiveSession(devId);
         }
 
-        // يُستدعى فقط عند بدء تشغيل جهاز لم يكن شغالاً بالفعل
-        function recordDeviceRunOrder(devId) {
-            runSeqCounter = (runSeqCounter || 0) + 1;
-            cardLastRunSeq[devId] = runSeqCounter;
-
-            ensureCardDisplayOrder();
-            cardDisplayOrder = [devId, ...cardDisplayOrder.filter(id => id !== devId)];
-            saveCardDisplayOrder();
-
+        function persistRunSeqState() {
             try {
                 localStorage.setItem('ps_card_run_seq', JSON.stringify({
                     counter: runSeqCounter,
@@ -922,6 +914,38 @@
                     counter: runSeqCounter,
                     map: cardLastRunSeq
                 });
+            }
+        }
+
+        // يُستدعى فقط عند بدء تشغيل جهاز جديد: يوضع في نهاية مجموعة الأجهزة الشغالة (بعد آخر جهاز شغال)
+        function recordDeviceRunOrder(devId) {
+            ensureCardDisplayOrder();
+
+            const currentlyRunningInOrder = cardDisplayOrder.filter(
+                id => id !== devId && isCardActivelyRunning(id)
+            );
+
+            runSeqCounter = (runSeqCounter || 0) + 1;
+            cardLastRunSeq[devId] = runSeqCounter;
+
+            const withoutDev = cardDisplayOrder.filter(id => id !== devId);
+            if (currentlyRunningInOrder.length > 0) {
+                const lastRunningId = currentlyRunningInOrder[currentlyRunningInOrder.length - 1];
+                const insertAfterIdx = withoutDev.indexOf(lastRunningId);
+                withoutDev.splice(insertAfterIdx + 1, 0, devId);
+                cardDisplayOrder = withoutDev;
+            } else {
+                cardDisplayOrder = [devId, ...withoutDev];
+            }
+
+            saveCardDisplayOrder();
+            persistRunSeqState();
+        }
+
+        function releaseDeviceRunOrder(devId) {
+            if (Object.prototype.hasOwnProperty.call(cardLastRunSeq, devId)) {
+                delete cardLastRunSeq[devId];
+                persistRunSeqState();
             }
         }
 
@@ -1619,7 +1643,7 @@
             updateLiveBill(devId);
         }
 
-        // يطلع للأول فقط إذا بدأ من حالة غير شغالة؛ أما لو شغال أو موقوف مؤقتاً فيبقى في مكانه
+        // يضاف بعد آخر جهاز شغال إذا كان جهازاً جديداً؛ وإن كان شغالاً أو موقوفاً مؤقتاً يبقى في مكانه
         function startStopwatch(devId) {
             syncInputsMemoryOnly(devId);
             let t = timerData[devId];
@@ -1653,7 +1677,7 @@
             saveDeviceSession(devId);
         }
 
-        // يطلع للأول فقط إذا بدأ من حالة غير شغالة؛ أما لو شغال أو موقوف مؤقتاً فيبقى في مكانه
+        // يضاف بعد آخر جهاز شغال إذا كان جهازاً جديداً؛ وإن كان شغالاً أو موقوفاً مؤقتاً يبقى في مكانه
         function startCountdown(devId) {
             syncInputsMemoryOnly(devId);
             let t = timerData[devId];
@@ -1767,10 +1791,16 @@
             const runningIds = cardDisplayOrder
                 .filter(id => isCardActivelyRunning(id))
                 .sort((a, b) => {
-                    const seqDiff = (cardLastRunSeq[b] || 0) - (cardLastRunSeq[a] || 0);
-                    if (seqDiff !== 0) return seqDiff;
-                    const timeDiff = (timerData[b]?.startTime || 0) - (timerData[a]?.startTime || 0);
-                    if (timeDiff !== 0) return timeDiff;
+                    const seqA = cardLastRunSeq[a] || 0;
+                    const seqB = cardLastRunSeq[b] || 0;
+                    if (seqA > 0 && seqB > 0 && seqA !== seqB) {
+                        return seqA - seqB;
+                    }
+                    const timeA = timerData[a]?.startTime || 0;
+                    const timeB = timerData[b]?.startTime || 0;
+                    if (timeA > 0 && timeB > 0 && timeA !== timeB) {
+                        return timeA - timeB;
+                    }
                     return cardDisplayOrder.indexOf(a) - cardDisplayOrder.indexOf(b);
                 });
 
@@ -1904,6 +1934,7 @@
             if (t && t.interval) clearInterval(t.interval);
             
             clearDeviceSession(devId);
+            releaseDeviceRunOrder(devId);
             updateBookedBadge(devId);
 
             let timeDisplay = document.getElementById("time-" + devId);
@@ -2004,6 +2035,7 @@
             }
             updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
             setCardState(devId, 'normal');
+            releaseDeviceRunOrder(devId);
             sortDeviceCards();
             updateLiveBill(devId);
             updateBookedBadge(devId);
@@ -2134,6 +2166,7 @@
                 timeDisplay.classList.remove('finished');
             }
             setCardState(devId, 'normal');
+            releaseDeviceRunOrder(devId);
             sortDeviceCards();
             updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
 
