@@ -3,290 +3,277 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام إدارة محل البلايستيشن</title>
+    <title>نظام إدارة محل البلايستيشن - Mostafa Yosef</title>
+    
+    <!-- مكتبات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
     <style>
         :root {
-            --bg-color: #050505;
-            --card-bg: #111111;
-            --text-color: #f8fafc;
+            --bg-color: #000000;
+            --card-bg: #0a0a0a;
             --accent: #d4af37;
-            --accent-hover: #b49428;
-            --danger: #ef4444;
+            --text-color: #f5f5f5;
             --success: #22c55e;
+            --danger: #ef4444;
             --warning: #f59e0b;
-            --border-color: #27272a;
-            --input-bg: #18181b;
-            --running-color: #22c55e;
-            --running-bg: rgba(34, 197, 94, 0.06);
-            --running-glow: rgba(34, 197, 94, 0.35);
+            --border-color: #222222;
+            --input-bg: #141414;
+            --running-color: #9f1239;
+            --running-glow: rgba(159, 18, 57, 0.6);
+            --running-bg: rgba(159, 18, 57, 0.05);
         }
 
         body.theme-charcoal {
-            --bg-color: #18181b;
-            --card-bg: #27272a;
-            --text-color: #f4f4f5;
-            --accent: #eab308;
-            --accent-hover: #ca8a04;
-            --border-color: #3f3f46;
-            --input-bg: #1f1f23;
+            --bg-color: #121824;
+            --card-bg: #1e293b;
+            --accent: #38bdf8;
+            --text-color: #f8fafc;
+            --border-color: #334155;
+            --input-bg: #0f172a;
+            --running-color: #10b981;
+            --running-glow: rgba(16, 185, 129, 0.6);
+            --running-bg: rgba(16, 185, 129, 0.05);
         }
 
         body.theme-dark-blue {
-            --bg-color: #0b1120;
-            --card-bg: #1e293b;
-            --text-color: #f8fafc;
-            --accent: #38bdf8;
-            --accent-hover: #0284c7;
-            --border-color: #334155;
-            --input-bg: #0f172a;
+            --bg-color: #030712;
+            --card-bg: #0f172a;
+            --accent: #6366f1;
+            --text-color: #f3f4f6;
+            --border-color: #1e293b;
+            --input-bg: #020617;
+            --running-color: #f59e0b;
+            --running-glow: rgba(245, 158, 11, 0.6);
+            --running-bg: rgba(245, 158, 11, 0.05);
         }
 
         body.theme-light {
             --bg-color: #f1f5f9;
             --card-bg: #ffffff;
-            --text-color: #0f172a;
             --accent: #2563eb;
-            --accent-hover: #1d4ed8;
+            --text-color: #0f172a;
             --border-color: #cbd5e1;
             --input-bg: #f8fafc;
+            --running-color: #7c3aed;
+            --running-glow: rgba(124, 58, 237, 0.5);
+            --running-bg: rgba(124, 58, 237, 0.05);
         }
 
-        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body.theme-light .timer-display {
+            color: #0f172a !important;
+            font-weight: bold !important;
+        }
+
+        body.theme-light .periods-log {
+            color: #0f172a !important;
+            font-weight: bold !important;
+        }
+
+        body.theme-light [id^="booked-badge-"] {
+            color: #0f172a !important;
+            background: rgba(15, 23, 42, 0.08) !important;
+            border-color: rgba(15, 23, 42, 0.35) !important;
+        }
+
         body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
             margin: 0;
             padding: 20px;
-            transition: background-color 0.3s, color 0.3s;
+            transition: background-color 0.2s, color 0.2s;
         }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] { -moz-appearance: textfield; }
 
         .header-container {
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 15px;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 15px;
+            gap: 10px;
         }
 
-        h1 { margin: 0; color: var(--accent); font-size: 1.75rem; }
-        .author-tag { font-size: 0.9rem; color: #94a3b8; margin-top: 4px; display: flex; align-items: center; gap: 10px; }
-        .status-badge { background: #22c55e; color: #fff; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
+        h1 { margin: 0; color: var(--accent); }
+        .author-tag { color: #94a3b8; font-size: 0.9rem; }
 
-        .top-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .top-tools {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
 
-        .tool-select, .tool-btn, .tool-select-danger {
-            background-color: var(--card-bg);
+        .tool-btn, .tool-select {
+            background: var(--card-bg);
             color: var(--text-color);
-            border: 1px solid var(--border-color);
+            border: 1px solid var(--accent);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+        }
+
+        .tool-select-danger {
+            background: var(--card-bg);
+            color: var(--danger);
+            border: 1px solid var(--danger);
             padding: 8px 12px;
             border-radius: 8px;
             cursor: pointer;
             font-weight: bold;
             font-size: 0.9rem;
-            transition: all 0.2s;
         }
-        .tool-select:hover, .tool-btn:hover { border-color: var(--accent); }
-        .tool-select-danger { border-color: var(--danger); color: var(--danger); }
 
         .month-selector-bar {
-            background-color: var(--card-bg);
+            background: var(--card-bg);
             padding: 12px 20px;
             border-radius: 10px;
-            border: 1px solid var(--border-color);
-            margin-bottom: 20px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
             flex-wrap: wrap;
-            gap: 15px;
+            gap: 10px;
         }
 
         .month-selector-bar select {
-            background-color: var(--input-bg);
+            padding: 8px 12px;
+            background: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--accent);
-            padding: 6px 12px;
             border-radius: 6px;
             font-weight: bold;
             font-size: 1rem;
-            cursor: pointer;
         }
 
         .nav-tabs {
             display: flex;
-            gap: 10px;
-            margin-bottom: 25px;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
             flex-wrap: wrap;
-            border-bottom: 2px solid var(--border-color);
-            padding-bottom: 10px;
         }
 
         .tab-btn {
-            background-color: var(--card-bg);
+            background: var(--card-bg);
             color: var(--text-color);
-            border: 1px solid var(--border-color);
-            padding: 10px 20px;
+            border: 1px solid var(--accent);
+            padding: 8px 16px;
             border-radius: 8px;
             cursor: pointer;
+            font-size: 14px;
             font-weight: bold;
-            font-size: 1rem;
-            transition: 0.2s;
         }
 
-        .tab-btn.active {
-            background-color: var(--accent);
-            color: #000;
-            border-color: var(--accent);
-        }
-
+        .tab-btn.active { background: var(--accent); color: #000; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
         .grid { display: grid; gap: 20px; }
-        .grid.layout-standard { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-        .grid.layout-compact { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-        .grid.layout-large { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 24px; }
+        .grid.layout-standard { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+        .grid.layout-compact { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+        .grid.layout-large { grid-template-columns: 1fr; }
 
         .card {
-            background-color: var(--card-bg);
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
             border: 1px solid var(--border-color);
-            border-radius: 14px;
-            padding: 18px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
+            position: relative;
         }
-
-        .grid.layout-compact .card { padding: 12px; border-radius: 10px; }
-        .grid.layout-compact .timer-display { font-size: 1.5rem; margin: 8px 0; }
-        .grid.layout-compact .btn { padding: 6px 8px; font-size: 0.8rem; }
-
-        .device-title {
-            font-size: 1.25rem;
-            font-weight: bold;
-            color: var(--accent);
-            margin-bottom: 10px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .drag-handle {
-            cursor: grab;
-            background: var(--input-bg);
-            border: 1px solid var(--border-color);
-            padding: 3px 8px;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            color: #94a3b8;
-        }
-        .drag-handle:active { cursor: grabbing; }
-
+        
+        .device-title { font-size: 1.4rem; color: var(--accent); text-align: center; font-weight: bold; }
+        
         .rate-box {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 10px;
+            background: var(--input-bg);
+            padding: 8px;
+            border-radius: 6px;
+            text-align: center;
+            margin: 10px 0;
             font-size: 0.9rem;
         }
         .rate-box input {
-            width: 75px;
-            padding: 4px 8px;
-            background: var(--input-bg);
+            width: 60px;
+            padding: 4px;
+            background: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            border-radius: 6px;
             text-align: center;
             font-weight: bold;
+            border-radius: 4px;
         }
+
+        .timer-display { font-size: 2.2rem; font-family: monospace; text-align: center; margin: 10px 0; color: #fde047; }
+        .timer-display.finished { color: var(--danger); animation: blink 0.6s infinite; }
+
+        @keyframes blink { 50% { opacity: 0.2; } }
+
+        .btn-group { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; margin-bottom: 15px; }
+        .btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; color: #fff; }
+        
+        .btn-open-time { background: #059669; color: #fff; } 
+        .btn-pause     { background: #8b5cf6; color: #fff; } 
+        .btn-resume    { background: #0ea5e9; color: #fff; } 
+        
+        .btn-reset { background: #64748b; }
+        .btn-add { background: var(--warning); color: #000; }
+        .btn-timer { background: var(--accent); color: #000; }
+        .btn-accumulate { background: #d97706; color: #fff; }
 
         .controls-box {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            align-items: center;
-            margin-bottom: 10px;
-            font-size: 0.85rem;
-        }
-        .controls-box input {
-            width: 60px;
-            padding: 5px;
             background: var(--input-bg);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 0.9rem;
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .controls-box input {
+            width: 50px;
+            padding: 4px;
+            text-align: center;
+            background: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            border-radius: 6px;
-            text-align: center;
-            font-weight: bold;
+            border-radius: 4px;
         }
-
-        .timer-display {
-            font-size: 2.2rem;
-            font-weight: bold;
-            text-align: center;
-            margin: 12px 0;
-            font-family: monospace;
-            letter-spacing: 2px;
-        }
-        .timer-display.finished { color: var(--danger); animation: pulse 1s infinite; }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.4; }
-        }
-
-        .btn-group {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-
-        .btn {
-            border: none;
-            padding: 8px 10px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-            font-size: 0.85rem;
-            transition: opacity 0.2s, transform 0.1s;
-        }
-        .btn:hover { opacity: 0.9; }
-        .btn:active { transform: scale(0.98); }
-
-        .btn-timer { background-color: var(--accent); color: #000; }
-        .btn-open-time { background-color: #3b82f6; color: #fff; }
-        .btn-pause { background-color: var(--warning); color: #000; }
-        .btn-resume { background-color: var(--success); color: #fff; }
-        .btn-accumulate { background-color: #8b5cf6; color: #fff; }
-        .btn-reset { background-color: #64748b; color: #fff; }
-        .btn-add { background-color: var(--success); color: #fff; }
 
         .item-inputs {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: repeat(2, 1fr);
             gap: 8px;
-            margin-bottom: 12px;
-            font-size: 0.85rem;
+            margin-top: 10px;
+            font-size: 0.9rem;
         }
-        .item-inputs label {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            font-weight: bold;
-        }
+
         .item-inputs input {
-            width: 100%;
+            width: 60px;
             padding: 5px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
             background: var(--input-bg);
             color: var(--text-color);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
             text-align: center;
         }
 
@@ -294,35 +281,68 @@
             background: var(--input-bg);
             padding: 10px;
             border-radius: 8px;
-            border: 1px solid var(--border-color);
-            font-weight: bold;
+            margin-top: 12px;
             text-align: center;
-            font-size: 0.95rem;
+            font-weight: bold;
+            color: var(--accent);
+            border: 1px dashed var(--accent);
         }
+
         .periods-log {
-            font-size: 0.78rem;
-            color: #94a3b8;
-            margin-top: 5px;
+            font-size: 0.8rem;
+            color: #38bdf8;
+            margin-top: 4px;
             font-weight: normal;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            background-color: var(--card-bg);
-            border-radius: 10px;
+            background: var(--card-bg);
+            margin-top: 15px;
+            border-radius: 8px;
             overflow: hidden;
-            margin-top: 10px;
         }
+
         th, td {
             border: 1px solid var(--border-color);
             padding: 10px;
             text-align: center;
+            vertical-align: middle;
         }
-        th {
-            background-color: var(--input-bg);
-            color: var(--accent);
-            font-weight: bold;
+
+        th { background: var(--accent); color: #000; font-size: 0.95rem; }
+        
+        .today-highlight {
+            background-color: rgba(212, 175, 55, 0.15) !important;
+            border: 2px solid var(--accent);
+        }
+
+        .vacation-row {
+            background-color: rgba(251, 191, 36, 0.04);
+        }
+
+        .vacation-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: #fbbf24;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.12));
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.14);
+            letter-spacing: 0.2px;
+        }
+
+        body.theme-light .vacation-badge {
+            color: #92400e;
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.16));
+            border-color: rgba(217, 119, 6, 0.45);
+            box-shadow: none;
         }
 
         .add-input-group {
@@ -332,89 +352,95 @@
             align-items: center;
         }
         .add-input-group input {
-            width: 55px;
-            padding: 4px;
+            width: 50px;
+            padding: 5px;
             background: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            border-radius: 4px;
             text-align: center;
-        }
-
-        .action-btn {
-            border: none;
-            padding: 4px 8px;
             border-radius: 4px;
+        }
+        .action-btn {
+            padding: 5px 8px;
+            border-radius: 6px;
             cursor: pointer;
             font-weight: bold;
-            font-size: 0.85rem;
+            border: none;
+            color: white;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
         }
-        .btn-plus { background-color: var(--success); color: #fff; }
-        .btn-minus { background-color: var(--danger); color: #fff; }
-        .btn-edit { background-color: var(--warning); color: #000; }
-
-        .today-highlight { background-color: rgba(212, 175, 55, 0.12) !important; }
-        .vacation-row { background-color: rgba(251, 191, 36, 0.06); }
-        .vacation-badge {
-            display: inline-block;
-            background: rgba(251, 191, 36, 0.16);
-            color: #fbbf24;
-            border: 1px solid rgba(251, 191, 36, 0.4);
-            padding: 2px 7px;
-            border-radius: 999px;
-            font-size: 0.72rem;
-            font-weight: bold;
-            margin-top: 4px;
-        }
+        .btn-plus { background: var(--success); }
+        .btn-minus { background: var(--danger); }
+        .btn-edit { background: #3b82f6; }
 
         .inventory-row {
             display: flex;
-            flex-wrap: wrap;
             gap: 8px;
             margin-bottom: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            background: var(--input-bg);
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
         }
         .inventory-row input {
-            padding: 7px;
-            background: var(--input-bg);
+            padding: 6px;
+            background: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
             border-radius: 6px;
         }
+
         .purchased-items-list {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            max-height: 200px;
-            overflow-y: auto;
+            margin-top: 15px;
+            border-top: 1px dashed var(--border-color);
+            padding-top: 10px;
         }
         .purchased-item-card {
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: var(--input-bg);
-            padding: 7px 10px;
-            border-radius: 6px;
-            border: 1px solid var(--border-color);
-            font-size: 0.9rem;
+            gap: 5px;
         }
+        .purchased-item-info { font-size: 0.9rem; font-weight: bold; }
 
         .stats-box {
             background: var(--card-bg);
-            border: 1px solid var(--border-color);
             padding: 20px;
             border-radius: 12px;
             text-align: center;
             margin-bottom: 20px;
+            border: 1px solid var(--border-color);
         }
-        .money-display { font-size: 2rem; font-weight: bold; margin-top: 8px; }
+        .stats-box h3 { color: var(--accent); margin-top: 0; }
+        .money-display { font-size: 2rem; font-weight: bold; }
+        
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: var(--success);
+            color: white;
+            font-weight: bold;
+        }
 
         .accordion-header {
-            background: var(--card-bg);
-            padding: 14px 18px;
-            border-radius: 10px;
+            background: var(--input-bg);
+            color: var(--accent);
+            padding: 12px 18px;
+            border-radius: 8px;
             cursor: pointer;
+            font-size: 1.1rem;
             font-weight: bold;
-            font-size: 1.05rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -817,7 +843,6 @@
         let timerData = {};
         let cardLastOrder = {};
         let cardLastRunSeq = {};
-        let frozenStoppedRank = {};
         let cardDisplayOrder = [];
         let runSeqCounter = 0;
         let allMonthsData = {};
@@ -867,6 +892,29 @@
         function isCardActivelyRunning(devId) {
             const t = timerData[devId];
             return Boolean(t && !t.isFinished && !t.isPaused && t.startTime > 0);
+        }
+
+        function recordDeviceRunOrder(devId) {
+            runSeqCounter = (runSeqCounter || 0) + 1;
+            cardLastRunSeq[devId] = runSeqCounter;
+
+            ensureCardDisplayOrder();
+            cardDisplayOrder = [devId, ...cardDisplayOrder.filter(id => id !== devId)];
+            saveCardDisplayOrder();
+
+            try {
+                localStorage.setItem('ps_card_run_seq', JSON.stringify({
+                    counter: runSeqCounter,
+                    map: cardLastRunSeq
+                }));
+            } catch (e) {}
+
+            if (db && navigator.onLine && !isSyncingFromCloud) {
+                db.ref('ps_lounge_data/cardRunSeq').set({
+                    counter: runSeqCounter,
+                    map: cardLastRunSeq
+                });
+            }
         }
 
         function isDayCompletedForVacation(year, month, day) {
@@ -1180,11 +1228,9 @@
 
             cardLastOrder = {};
             cardLastRunSeq = {};
-            frozenStoppedRank = {};
             runSeqCounter = 0;
             localStorage.removeItem('ps_card_last_order');
             localStorage.removeItem('ps_card_run_seq');
-            localStorage.removeItem('ps_card_frozen_rank');
             saveDevicesOrder();
             initDevices();
         }
@@ -1196,31 +1242,6 @@
 
         function getDevCardElem(devId) {
             return document.querySelector(`.card[data-devid="${devId}"]`);
-        }
-
-        function recordDeviceRunOrder(devId) {
-            runSeqCounter = (runSeqCounter || 0) + 1;
-            cardLastRunSeq[devId] = runSeqCounter;
-            delete frozenStoppedRank[devId];
-
-            ensureCardDisplayOrder();
-            cardDisplayOrder = [devId, ...cardDisplayOrder.filter(id => id !== devId)];
-            saveCardDisplayOrder();
-
-            try {
-                localStorage.setItem('ps_card_run_seq', JSON.stringify({
-                    counter: runSeqCounter,
-                    map: cardLastRunSeq
-                }));
-                localStorage.setItem('ps_card_frozen_rank', JSON.stringify(frozenStoppedRank));
-            } catch (e) {}
-            if (db && navigator.onLine && !isSyncingFromCloud) {
-                db.ref(`ps_lounge_data/cardRunSeq`).set({
-                    counter: runSeqCounter,
-                    map: cardLastRunSeq,
-                    frozenRank: frozenStoppedRank
-                });
-            }
         }
 
         function initDevices() {
@@ -1245,13 +1266,6 @@
                         if (parsedSeq.map && typeof parsedSeq.map === 'object') {
                             cardLastRunSeq = { ...parsedSeq.map, ...cardLastRunSeq };
                         }
-                    }
-                }
-                const savedFrozen = localStorage.getItem('ps_card_frozen_rank');
-                if (savedFrozen) {
-                    const parsedFrozen = JSON.parse(savedFrozen);
-                    if (parsedFrozen && typeof parsedFrozen === 'object') {
-                        frozenStoppedRank = { ...parsedFrozen, ...frozenStoppedRank };
                     }
                 }
             } catch (e) {}
@@ -2762,6 +2776,22 @@
                     }
                 });
 
+                db.ref('ps_lounge_data/cardRunSeq').on('value', (snapshot) => {
+                    const seqData = snapshot.val();
+                    if (!seqData || typeof seqData !== 'object') return;
+                    runSeqCounter = Math.max(runSeqCounter, seqData.counter || 0);
+                    if (seqData.map && typeof seqData.map === 'object') {
+                        cardLastRunSeq = { ...seqData.map, ...cardLastRunSeq };
+                        try {
+                            localStorage.setItem('ps_card_run_seq', JSON.stringify({
+                                counter: runSeqCounter,
+                                map: cardLastRunSeq
+                            }));
+                        } catch (e) {}
+                    }
+                    sortDeviceCards();
+                });
+
                 db.ref('ps_lounge_data/allMonthsData').on('value', (snapshot) => {
                     const cloudMonths = snapshot.val();
                     if (!cloudMonths || isSyncingFromCloud) return;
@@ -2776,28 +2806,6 @@
                     }, 0);
                     
                     loadMonthDataToUI();
-                });
-
-                db.ref('ps_lounge_data/cardRunSeq').on('value', (snapshot) => {
-                    const seqData = snapshot.val();
-                    if (!seqData || typeof seqData !== 'object') return;
-                    runSeqCounter = Math.max(runSeqCounter, seqData.counter || 0);
-                    if (seqData.map && typeof seqData.map === 'object') {
-                        cardLastRunSeq = { ...seqData.map, ...cardLastRunSeq };
-                        try {
-                            localStorage.setItem('ps_card_run_seq', JSON.stringify({
-                                counter: runSeqCounter,
-                                map: cardLastRunSeq
-                            }));
-                        } catch (e) {}
-                    }
-                    if (seqData.frozenRank && typeof seqData.frozenRank === 'object') {
-                        frozenStoppedRank = { ...seqData.frozenRank, ...frozenStoppedRank };
-                        try {
-                            localStorage.setItem('ps_card_frozen_rank', JSON.stringify(frozenStoppedRank));
-                        } catch (e) {}
-                    }
-                    sortDeviceCards();
                 });
 
                 db.ref('ps_lounge_data/deviceSessions').on('value', (snapshot) => {
