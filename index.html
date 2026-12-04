@@ -841,7 +841,6 @@
         ];
 
         let timerData = {};
-        let cardLastOrder = {};
         let allMonthsData = {};
         let currentActiveMonthKey = "2026-10";
         let masterAlarmInterval = null; 
@@ -1151,8 +1150,6 @@
             devices[draggedSrcIdx] = devices[targetIdx];
             devices[targetIdx] = tempDev;
             draggedSrcIdx = null;
-            cardLastOrder = {};
-            localStorage.removeItem('ps_card_last_order');
             saveDevicesOrder();
             initDevices();
         }
@@ -1169,16 +1166,6 @@
         function initDevices() {
             const container = document.getElementById('devices-grid');
             if (!container) return;
-
-            try {
-                const savedOrders = localStorage.getItem('ps_card_last_order');
-                if (savedOrders) {
-                    const parsedOrders = JSON.parse(savedOrders);
-                    if (parsedOrders && typeof parsedOrders === 'object') {
-                        cardLastOrder = { ...parsedOrders, ...cardLastOrder };
-                    }
-                }
-            } catch (e) {}
             
             const todayNum = new Date(getUnifiedTime()).getDate();
             if(document.getElementById('quick-panel-title')) {
@@ -1608,6 +1595,7 @@
                             timeDisplay.classList.add('finished');
                         }
                         setCardState(devId, 'finished');
+                        sortDeviceCards();
                         saveDeviceSession(devId);
                         
                         let devObj = devices.find(d => d.id === devId);
@@ -1648,48 +1636,30 @@
             const container = document.getElementById('devices-grid');
             if (!container) return;
 
-            let orderChanged = false;
+            // ترتيب الكروت الشغالة فعلياً (غير المنتهية) دائماً في الأول (الأحدث تشغيلاً في المقدمة)
+            // أما الكارت الذي انتهى وقته أو تم إغلاقه أو تصفيره فيخرج من المقدمة ويبقى في مكانه الحالي دون العودة لأصله،
+            // ويتحرك بشكل طبيعي جنباً إلى جنب عند تشغيل أجهزة أخرى
             let runningCards = [];
-            let stoppedCards = [];
-
-            // التقاط الموضع البصري الحالي لكل كارت قبل إعادة الترتيب
-            let currentPositions = {};
-            devices.forEach((dev, baseIdx) => {
-                let cardElem = getDevCardElem(dev.id);
-                if (!cardElem) return;
-                let rect = cardElem.getBoundingClientRect();
-                currentPositions[dev.id] = {
-                    top: rect.top,
-                    left: rect.left,
-                    baseIdx: baseIdx,
-                    prevOrder: typeof cardLastOrder[dev.id] === 'number' ? cardLastOrder[dev.id] : (baseIdx + 1)
-                };
-            });
+            let nonRunningCards = [];
 
             devices.forEach((dev, baseIdx) => {
                 let cardElem = getDevCardElem(dev.id);
                 if (!cardElem) return;
 
                 let t = timerData[dev.id];
-                // الكارت الشغال فعلياً فقط (مفتوح أو عد تنازلي جاري) هو اللي يطلع في المقدمة
-                // بمجرد انتهاء الوقت (isFinished) أو إغلاقه، يخرج من المقدمة ويفضل مكانه ولا يرجع لأصله
-                let isRunningNow = Boolean(
+                let isActiveRunning = Boolean(
                     t &&
                     !t.isFinished &&
-                    (
-                        (!t.isPaused && t.startTime > 0) ||
-                        (t.isPaused && t.startTime > 0)
-                    )
+                    t.startTime > 0
                 );
 
-                if (isRunningNow) {
+                if (isActiveRunning) {
                     runningCards.push({ dev, baseIdx, cardElem, t });
                 } else {
-                    stoppedCards.push({ dev, baseIdx, cardElem, t });
+                    nonRunningCards.push({ dev, baseIdx, cardElem, t });
                 }
             });
 
-            // 1. الكروت الشغالة دائماً في الأول (الأحدث تشغيلاً رقم 1)
             runningCards.sort((a, b) => {
                 let timeA = a.t.startTime || a.t.lastActionTime || 0;
                 let timeB = b.t.startTime || b.t.lastActionTime || 0;
@@ -1698,44 +1668,12 @@
             });
 
             runningCards.forEach((item, idx) => {
-                let runningOrder = -10000 + idx;
-                if (cardLastOrder[item.dev.id] !== runningOrder) {
-                    cardLastOrder[item.dev.id] = runningOrder;
-                    orderChanged = true;
-                }
-                item.cardElem.style.order = runningOrder;
+                item.cardElem.style.order = String(-(runningCards.length - idx));
             });
 
-            // 2. الكروت غير الشغالة تحافظ على مكانها الحالي بعد الشغال ولا ترجع لمكانها القديم
-            stoppedCards.sort((a, b) => {
-                let posA = currentPositions[a.dev.id];
-                let posB = currentPositions[b.dev.id];
-
-                // لو كان الكارت شغال قبل كده وخلص وقته، نحافظ على ترتيبه الحالي بالنسبة لباقي الكروت الواقفة
-                let rankA = (posA && posA.prevOrder > 0) ? posA.prevOrder : (a.baseIdx + 1);
-                let rankB = (posB && posB.prevOrder > 0) ? posB.prevOrder : (b.baseIdx + 1);
-
-                if (Math.abs((posA?.top || 0) - (posB?.top || 0)) > 15) {
-                    return (posA?.top || 0) - (posB?.top || 0);
-                }
-                if (rankA !== rankB) return rankA - rankB;
-                return (posA?.left || 0) - (posB?.left || 0);
+            nonRunningCards.forEach((item) => {
+                item.cardElem.style.order = "0";
             });
-
-            stoppedCards.forEach((item, idx) => {
-                let stoppedOrder = idx + 1;
-                if (cardLastOrder[item.dev.id] !== stoppedOrder) {
-                    cardLastOrder[item.dev.id] = stoppedOrder;
-                    orderChanged = true;
-                }
-                item.cardElem.style.order = stoppedOrder;
-            });
-
-            if (orderChanged) {
-                try {
-                    localStorage.setItem('ps_card_last_order', JSON.stringify(cardLastOrder));
-                } catch (e) {}
-            }
         }
 
         function stopTimer(devId) {
@@ -1776,7 +1714,10 @@
 
                 runInterval(devId);
                 updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
-                if (!t.isFinished) setCardState(devId, 'running');
+                if (!t.isFinished) {
+                    setCardState(devId, 'running');
+                    sortDeviceCards();
+                }
                 saveDeviceSession(devId);
             }
         }
