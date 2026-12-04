@@ -318,16 +318,31 @@
             border: 2px solid var(--accent);
         }
 
+        .vacation-row {
+            background-color: rgba(251, 191, 36, 0.04);
+        }
+
         .vacation-badge {
-            background: rgba(245, 158, 11, 0.15);
-            color: #f59e0b;
-            border: 1px solid rgba(245, 158, 11, 0.45);
-            padding: 2px 7px;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            font-weight: bold;
-            display: inline-block;
-            margin-top: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: #fbbf24;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.12));
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.14);
+            letter-spacing: 0.2px;
+        }
+
+        body.theme-light .vacation-badge {
+            color: #92400e;
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.16));
+            border-color: rgba(217, 119, 6, 0.45);
+            box-shadow: none;
         }
 
         .add-input-group {
@@ -590,12 +605,12 @@
         <table>
             <thead>
                 <tr>
-                    <th style="width: 12%;">اليوم</th>
-                    <th style="width: 16%;">🎮 البلايستيشن</th>
-                    <th style="width: 16%;">☕ المشروبات</th>
-                    <th style="width: 16%;">🍜 الأندومي</th>
-                    <th style="width: 16%;">🛒 البقالة</th>
-                    <th style="width: 20%;">🎯 إيراد اليوم الشامل (تلقائي)</th>
+                    <th style="width: 14%;">اليوم</th>
+                    <th style="width: 15%;">🎮 البلايستيشن</th>
+                    <th style="width: 15%;">☕ المشروبات</th>
+                    <th style="width: 15%;">🍜 الأندومي</th>
+                    <th style="width: 15%;">🛒 البقالة</th>
+                    <th style="width: 16%;">🎯 إيراد اليوم الشامل (تلقائي)</th>
                     <th style="width: 10%;">💰 الإجمالي</th>
                 </tr>
             </thead>
@@ -705,9 +720,10 @@
                 <div class="money-display" id="total-expenses" style="color:#ef4444;">0 ج.م</div>
             </div>
             <div class="card" style="text-align:center;">
-                <h3>🏖️ أيام الإجازة بالشهر</h3>
-                <div class="money-display" id="month-vacation-days" style="color:#f59e0b;">0 يوم</div>
+                <h3>🌙 أيام الإجازة بالشهر</h3>
+                <div class="money-display" id="month-vacation-days" style="color:#fbbf24;">0 يوم</div>
                 <div style="font-size:0.85rem; color:#94a3b8; margin-top:6px;" id="month-working-summary">أيام التشغيل: 0 | متوسط اليوم: 0 ج.م</div>
+                <div style="font-size:0.75rem; color:#fbbf24; margin-top:4px; opacity:0.9;">تُحتسب بعد 11:59 مساءً لليوم المنتهي بدون إيراد</div>
             </div>
             <div class="card" style="text-align:center; grid-column: 1 / -1;">
                 <h3>💎 صافي ربح الشهر الحالي</h3>
@@ -843,8 +859,9 @@
             dirtyTabs.reports = true;
         }
 
-        function isDayEligibleForVacation(year, month, day) {
-            const now = new Date();
+        // اليوم يُعتبر منتهياً ومؤهلاً لاحتساب الإجازة بعد 11:59 مساءً (أي بمجرد دخول يوم جديد بعده)
+        function isDayCompletedForVacation(year, month, day) {
+            const now = new Date(getUnifiedTime());
             const curYear = now.getFullYear();
             const curMonth = now.getMonth() + 1;
             const curDay = now.getDate();
@@ -853,7 +870,8 @@
             if (year > curYear) return false;
             if (month < curMonth) return true;
             if (month > curMonth) return false;
-            return day <= curDay;
+            // اليوم الحالي نفسه لا يُحسب إجازة أثناءه؛ يبدأ احتسابه بعد انتهاء 11:59 مساءً (عندما يصبح day < curDay)
+            return day < curDay;
         }
 
         function getMonthVacationStats(monthKey, monthObj) {
@@ -863,18 +881,16 @@
             let workingDaysCount = 0;
 
             for (let d = 1; d <= daysInMonth; d++) {
-                if (!isDayEligibleForVacation(year, month, d)) continue;
-
                 const dayData = (monthObj && monthObj.dailyData && monthObj.dailyData[d])
                     ? monthObj.dailyData[d]
                     : { ps: 0, drink: 0, indomie: 0, grocery: 0 };
 
                 const dayTotal = (dayData.ps || 0) + (dayData.drink || 0) + (dayData.indomie || 0) + (dayData.grocery || 0);
 
-                if (dayTotal === 0) {
-                    vacationDays.push(d);
-                } else {
+                if (dayTotal > 0) {
                     workingDaysCount++;
+                } else if (isDayCompletedForVacation(year, month, d)) {
+                    vacationDays.push(d);
                 }
             }
 
@@ -883,6 +899,10 @@
                 vacationDays: vacationDays,
                 workingDaysCount: workingDaysCount
             };
+        }
+
+        function renderVacationBadgeHTML() {
+            return `<span class="vacation-badge" title="لم يتم تسجيل إيراد حتى نهاية اليوم (بعد 11:59 مساءً)">🌙 إجازة</span>`;
         }
 
         function toggleAccordion(contentId, headerId) {
@@ -1010,7 +1030,7 @@
         }
 
         function initMonthSelector() {
-            const now = new Date();
+            const now = new Date(getUnifiedTime());
             const year = now.getFullYear();
             const month = now.getMonth() + 1;
             currentActiveMonthKey = `${year}-${month}`;
@@ -1151,7 +1171,7 @@
             const container = document.getElementById('devices-grid');
             if (!container) return;
             
-            const todayNum = new Date().getDate();
+            const todayNum = new Date(getUnifiedTime()).getDate();
             if(document.getElementById('quick-panel-title')) {
                 document.getElementById('quick-panel-title').innerText = `⚡ حاسبة إيراد اليوم الشامل (يوم ${todayNum})`;
             }
@@ -1355,7 +1375,7 @@
             let val = parseFloat(inputField.value) || 0;
             if (val <= 0) return alert("الرجاء إدخال قيمة صحيحة!");
 
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
             if (currentDay > 31) currentDay = 31;
             let labelNames = { ps: 'بلايستيشن', drink: 'مشروبات', indomie: 'أندومي', grocery: 'بقالة' };
             let desc = `توريد سريع يوم ${currentDay} (${labelNames[key]})`;
@@ -1370,7 +1390,7 @@
             let targetTotal = parseFloat(totalInput.value);
             if (isNaN(targetTotal) || targetTotal < 0) return alert("الرجاء إدخال إيراد يوم شامل صحيح!");
 
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
             if (currentDay > 31) currentDay = 31;
 
             setTotalDayAmount(currentDay, targetTotal);
@@ -1395,7 +1415,7 @@
 
             if (groceryDiff !== 0) {
                 if(!monthData.financeRecords) monthData.financeRecords = [];
-                let currentDay = new Date().getDate();
+                let currentDay = new Date(getUnifiedTime()).getDate();
                 pushFinanceRecord(monthData, {
                     day: currentDay,
                     type: groceryDiff > 0 ? 'وارد (تعديل بقالة)' : 'منصرف (تعديل بقالة)',
@@ -1418,7 +1438,7 @@
         }
 
         function updateQuickTodayTotalView() {
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
             if (currentDay > 31) currentDay = 31;
             let monthData = getActiveMonthData();
             let d = monthData.dailyData && monthData.dailyData[currentDay] ? monthData.dailyData[currentDay] : { ps: 0, drink: 0, indomie: 0, grocery: 0 };
@@ -1910,7 +1930,7 @@
 
             if (grandTotal <= 0) return alert("الفاتورة فارغة ولا توجد قيمة للتصدير!");
 
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
             if(currentDay > 31) currentDay = 31;
 
             let playedParts = [];
@@ -2008,10 +2028,16 @@
 
         function updateDayVacationBadgeUI(day, rowTotal) {
             let badgeSlot = document.getElementById(`vacation-badge-day-${day}`);
-            if (!badgeSlot) return;
+            let rowElem = document.getElementById(`daily-row-${day}`);
             let [activeYear, activeMonth] = currentActiveMonthKey.split('-').map(Number);
-            let isVacation = (rowTotal === 0) && isDayEligibleForVacation(activeYear, activeMonth, day);
-            badgeSlot.innerHTML = isVacation ? '<span class="vacation-badge">🏖️ إجازة</span>' : '';
+            let isVacation = (rowTotal === 0) && isDayCompletedForVacation(activeYear, activeMonth, day);
+
+            if (badgeSlot) {
+                badgeSlot.innerHTML = isVacation ? renderVacationBadgeHTML() : '';
+            }
+            if (rowElem) {
+                rowElem.classList.toggle('vacation-row', isVacation);
+            }
         }
         
         function initDailyTable() {
@@ -2021,7 +2047,7 @@
             let monthData = getActiveMonthData();
             if (!monthData.dailyData) monthData.dailyData = {};
 
-            let todayObj = new Date();
+            let todayObj = new Date(getUnifiedTime());
             let currentRealDay = todayObj.getDate();
             let currentRealYear = todayObj.getFullYear();
             let currentRealMonth = todayObj.getMonth() + 1;
@@ -2034,15 +2060,17 @@
                 let d = monthData.dailyData[i];
                 let rowTotal = (d.ps || 0) + (d.drink || 0) + (d.indomie || 0) + (d.grocery || 0);
                 let isToday = (i === currentRealDay && activeYear === currentRealYear && activeMonth === currentRealMonth);
-                let isVacation = (rowTotal === 0) && isDayEligibleForVacation(activeYear, activeMonth, i);
-                let rowClass = isToday ? 'today-highlight' : '';
+                let isVacation = (rowTotal === 0) && isDayCompletedForVacation(activeYear, activeMonth, i);
+                let rowClasses = [];
+                if (isToday) rowClasses.push('today-highlight');
+                if (isVacation) rowClasses.push('vacation-row');
 
                 rowsHTML += `
-                    <tr class="${rowClass}">
+                    <tr id="daily-row-${i}" class="${rowClasses.join(' ')}">
                         <td style="font-weight:bold;">
                             يوم ${i}
-                            ${isToday ? '<br><span style="color:var(--accent); font-size:0.75rem;">(اليوم)</span>' : ''}
-                            <div id="vacation-badge-day-${i}">${isVacation ? '<span class="vacation-badge">🏖️ إجازة</span>' : ''}</div>
+                            ${isToday ? '<br><span style="color:var(--accent); font-size:0.75rem;">(اليوم · حتى 11:59م)</span>' : ''}
+                            <div id="vacation-badge-day-${i}">${isVacation ? renderVacationBadgeHTML() : ''}</div>
                         </td>
                         <td>${createCellHTML(i, 'ps', d.ps, '🎮 بلايستيشن')}</td>
                         <td>${createCellHTML(i, 'drink', d.drink, '☕ مشروبات')}</td>
@@ -2099,7 +2127,7 @@
             if(!monthData.dailyData[day]) monthData.dailyData[day] = { ps: 0, drink: 0, indomie: 0, grocery: 0 };
             if(!monthData.financeRecords) monthData.financeRecords = [];
 
-            let recordDay = customRecordDay !== null ? customRecordDay : new Date().getDate();
+            let recordDay = customRecordDay !== null ? customRecordDay : new Date(getUnifiedTime()).getDate();
 
             if(isAdd) {
                 monthData.dailyData[day][key] = (monthData.dailyData[day][key] || 0) + val;
@@ -2137,7 +2165,7 @@
 
             let monthData = getActiveMonthData();
             if(!monthData.financeRecords) monthData.financeRecords = [];
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
 
             if(type === 'in') {
                 monthData.totalCash = (monthData.totalCash || 0) + amount;
@@ -2155,7 +2183,7 @@
         }
 
         function formatTransactionTimestamp(timestampMs, fallbackDay) {
-            const dateObj = new Date(timestampMs || Date.now());
+            const dateObj = new Date(timestampMs || getUnifiedTime());
             const day = fallbackDay || dateObj.getDate();
 
             let hours = dateObj.getHours();
@@ -2251,7 +2279,7 @@
             monthData.totalCash = (monthData.totalCash || 0) - itemPrice;
             monthData.expensesCount = (monthData.expensesCount || 0) + itemPrice;
 
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
             pushFinanceRecord(monthData, { 
                 day: currentDay,
                 type: 'منصرف (خامات)', 
@@ -2309,7 +2337,7 @@
             if (isNaN(newPrice) || newPrice <= 0) return alert("❌ السعر غير صالح!");
 
             let priceDiff = newPrice - item.price;
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
 
             item.name = newName;
             item.price = newPrice;
@@ -2339,7 +2367,7 @@
 
             monthData.totalCash = (monthData.totalCash || 0) + item.price;
             monthData.expensesCount = (monthData.expensesCount || 0) - item.price;
-            let currentDay = new Date().getDate();
+            let currentDay = new Date(getUnifiedTime()).getDate();
             if(!monthData.financeRecords) monthData.financeRecords = [];
             pushFinanceRecord(monthData, { 
                 day: currentDay,
@@ -2426,7 +2454,7 @@
 
             let breakdownBody = document.getElementById('report-daily-breakdown-body');
             if (breakdownBody) {
-                let todayObj = new Date();
+                let todayObj = new Date(getUnifiedTime());
                 let currentRealDay = todayObj.getDate();
                 let currentRealYear = todayObj.getFullYear();
                 let currentRealMonth = todayObj.getMonth() + 1;
@@ -2438,21 +2466,23 @@
                     let d = monthData.dailyData && monthData.dailyData[i] ? monthData.dailyData[i] : { ps: 0, drink: 0, indomie: 0, grocery: 0 };
                     let dayTotal = (d.ps || 0) + (d.drink || 0) + (d.indomie || 0) + (d.grocery || 0);
                     let isToday = (i === currentRealDay && activeYear === currentRealYear && activeMonth === currentRealMonth);
-                    let isVacation = (dayTotal === 0) && isDayEligibleForVacation(activeYear, activeMonth, i);
-                    let rowClass = isToday ? 'today-highlight' : '';
+                    let isVacation = (dayTotal === 0) && isDayCompletedForVacation(activeYear, activeMonth, i);
+                    let rowClasses = [];
+                    if (isToday) rowClasses.push('today-highlight');
+                    if (isVacation) rowClasses.push('vacation-row');
 
                     breakdownHTML += `
-                        <tr class="${rowClass}">
+                        <tr class="${rowClasses.join(' ')}">
                             <td>
                                 <b>يوم ${i}</b>
                                 ${isToday ? '<span style="color:var(--accent); font-size:0.75rem;">(اليوم)</span>' : ''}
-                                ${isVacation ? '<br><span class="vacation-badge">🏖️ إجازة</span>' : ''}
+                                ${isVacation ? '<br>' + renderVacationBadgeHTML() : ''}
                             </td>
                             <td style="color:var(--accent);">${d.ps || 0} ج.م</td>
                             <td>${d.drink || 0} ج.م</td>
                             <td>${d.indomie || 0} ج.م</td>
                             <td>${d.grocery || 0} ج.م</td>
-                            <td style="color:${dayTotal > 0 ? '#22c55e' : '#f59e0b'}; font-weight:bold;">${dayTotal > 0 ? dayTotal + ' ج.م' : 'إجازة'}</td>
+                            <td style="color:${dayTotal > 0 ? '#22c55e' : (isVacation ? '#fbbf24' : '#94a3b8')}; font-weight:bold;">${dayTotal > 0 ? dayTotal + ' ج.م' : (isVacation ? '🌙 إجازة' : '0 ج.م')}</td>
                         </tr>
                     `;
                 }
@@ -2491,7 +2521,7 @@
                             <td><b>${monthNames[m-1]} 2026</b></td>
                             <td style="color:var(--accent); font-weight:bold;">${mIncome} ج.م</td>
                             <td style="color:#ef4444; font-weight:bold;">${mExpenses} ج.م</td>
-                            <td style="color:#f59e0b; font-weight:bold;">${mVacStats.vacationCount} يوم</td>
+                            <td style="color:#fbbf24; font-weight:bold;">${mVacStats.vacationCount} يوم</td>
                             <td style="color:${mNet >= 0 ? '#22c55e' : '#ef4444'}; font-weight:bold;">${mNet} ج.م</td>
                         </tr>
                     `;
@@ -2713,12 +2743,39 @@
             }
         }
 
+        // مراقبة دخول يوم جديد (بعد 11:59 مساءً) لتحديث الإجازات والتقارير تلقائياً حتى لو الصفحة مفتوحة
+        let lastObservedDayKey = "";
+        function startMidnightVacationWatcher() {
+            const getDayKey = () => {
+                const d = new Date(getUnifiedTime());
+                return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+            };
+            lastObservedDayKey = getDayKey();
+
+            setInterval(() => {
+                const nowKey = getDayKey();
+                if (nowKey !== lastObservedDayKey) {
+                    lastObservedDayKey = nowKey;
+                    initMonthSelector();
+                    updateQuickTodayTotalView();
+                    markAllTabsDirty();
+                    if (activeTabId === 'daily') {
+                        initDailyTable();
+                        dirtyTabs.daily = false;
+                    } else if (activeTabId === 'reports') {
+                        updateReports();
+                        dirtyTabs.reports = false;
+                    }
+                }
+            }, 30000);
+        }
+
         function exportData() {
             const dataToExport = { allMonthsData: allMonthsData, adminPassword: adminPassword, devicesOrder: devices };
             const blob = new Blob([JSON.stringify(dataToExport)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            const now = new Date();
+            const now = new Date(getUnifiedTime());
             a.href = url;
             a.download = `PS_Backup_${now.getFullYear()}_${now.getMonth()+1}.json`;
             a.click();
@@ -2749,6 +2806,7 @@
         window.onload = () => {
             loadData();
             restoreAccordionsState();
+            startMidnightVacationWatcher();
         };
     </script>
 </body>
