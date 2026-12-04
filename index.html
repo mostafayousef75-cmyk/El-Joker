@@ -318,6 +318,18 @@
             border: 2px solid var(--accent);
         }
 
+        .vacation-badge {
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 4px;
+        }
+
         .add-input-group {
             display: flex;
             gap: 4px;
@@ -692,6 +704,11 @@
                 <h3>إجمالي المصروفات والخامات للشهر</h3>
                 <div class="money-display" id="total-expenses" style="color:#ef4444;">0 ج.م</div>
             </div>
+            <div class="card" style="text-align:center;">
+                <h3>🏖️ أيام الإجازة بالشهر</h3>
+                <div class="money-display" id="month-vacation-days" style="color:#f59e0b;">0 يوم</div>
+                <div style="font-size:0.85rem; color:#94a3b8; margin-top:6px;" id="month-working-summary">أيام التشغيل: 0 | متوسط اليوم: 0 ج.م</div>
+            </div>
             <div class="card" style="text-align:center; grid-column: 1 / -1;">
                 <h3>💎 صافي ربح الشهر الحالي</h3>
                 <div class="money-display" id="net-monthly-profit">0 ج.م</div>
@@ -758,6 +775,7 @@
                         <th>الشهر</th>
                         <th>إجمالي الإيرادات</th>
                         <th>إجمالي المصروفات</th>
+                        <th>أيام الإجازة</th>
                         <th>صافي الربح</th>
                     </tr>
                 </thead>
@@ -807,6 +825,7 @@
         ];
 
         let timerData = {};
+        let cardLastOrder = {};
         let allMonthsData = {};
         let currentActiveMonthKey = "2026-10";
         let masterAlarmInterval = null; 
@@ -822,6 +841,48 @@
             dirtyTabs.inventory = true;
             dirtyTabs.finance = true;
             dirtyTabs.reports = true;
+        }
+
+        function isDayEligibleForVacation(year, month, day) {
+            const now = new Date();
+            const curYear = now.getFullYear();
+            const curMonth = now.getMonth() + 1;
+            const curDay = now.getDate();
+
+            if (year < curYear) return true;
+            if (year > curYear) return false;
+            if (month < curMonth) return true;
+            if (month > curMonth) return false;
+            return day <= curDay;
+        }
+
+        function getMonthVacationStats(monthKey, monthObj) {
+            const [year, month] = monthKey.split('-').map(Number);
+            const daysInMonth = new Date(year, month, 0).getDate();
+            let vacationDays = [];
+            let workingDaysCount = 0;
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                if (!isDayEligibleForVacation(year, month, d)) continue;
+
+                const dayData = (monthObj && monthObj.dailyData && monthObj.dailyData[d])
+                    ? monthObj.dailyData[d]
+                    : { ps: 0, drink: 0, indomie: 0, grocery: 0 };
+
+                const dayTotal = (dayData.ps || 0) + (dayData.drink || 0) + (dayData.indomie || 0) + (dayData.grocery || 0);
+
+                if (dayTotal === 0) {
+                    vacationDays.push(d);
+                } else {
+                    workingDaysCount++;
+                }
+            }
+
+            return {
+                vacationCount: vacationDays.length,
+                vacationDays: vacationDays,
+                workingDaysCount: workingDaysCount
+            };
         }
 
         function toggleAccordion(contentId, headerId) {
@@ -899,7 +960,6 @@
 
             activeTabId = tabId;
 
-            // إظهار الصفحة فوراً بدون أي تأخير
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             
@@ -913,7 +973,6 @@
                 if (document.getElementById(btnId)) document.getElementById(btnId).classList.add('active');
             }
 
-            // تحديث محتوى التاب المفتوح مباشرة
             if (tabId === 'daily' && dirtyTabs.daily) {
                 initDailyTable();
                 dirtyTabs.daily = false;
@@ -1074,6 +1133,7 @@
             devices[draggedSrcIdx] = devices[targetIdx];
             devices[targetIdx] = tempDev;
             draggedSrcIdx = null;
+            cardLastOrder = {};
             saveDevicesOrder();
             initDevices();
         }
@@ -1352,6 +1412,7 @@
             let totalCell = document.getElementById(`total-day-${day}`);
             if(totalCell) totalCell.innerText = rowTotal + ' ج.م';
 
+            updateDayVacationBadgeUI(day, rowTotal);
             updateQuickTodayTotalView();
             saveData();
         }
@@ -1554,8 +1615,6 @@
             }
         }
 
-        let cardLastOrder = {};
-
         function sortDeviceCards() {
             const container = document.getElementById('devices-grid');
             if (!container) return;
@@ -1573,14 +1632,13 @@
                     cardLastOrder[dev.id] = newOrder;
                     cardElem.style.order = newOrder;
                 } else if (cardLastOrder[dev.id] !== undefined) {
-                    // يفضل ثابت في نفس مكانه فوق بعد الإغلاق أو إعادة الضبط
                     cardElem.style.order = cardLastOrder[dev.id];
                 } else {
                     cardElem.style.order = baseIdx;
                 }
             });
         }
-        
+
         function stopTimer(devId) {
             let t = timerData[devId];
             if (!t) return;
@@ -1814,7 +1872,6 @@
             let currentPeriodCost = calculateTimeCost(devId);
             let customPrice = t.customPrice || 0;
             
-            // 💡 تصحيح دمج التراكم السابق مع المبلغ الثابت أو الوقت الحالي في العرض
             let activeTimeCost = (customPrice > 0) ? customPrice : currentPeriodCost;
             let totalTimeCost = (t.accumulatedCost || 0) + activeTimeCost;
             
@@ -1841,7 +1898,6 @@
                 t.interval = null;
             }
 
-            // 💡 تحديث الحساب لضم أي مبلغ ثابت أو وقت حالي لم يتم عمل تراكم له بعد
             let currentPeriodCost = calculateTimeCost(devId);
             let customPrice = t.customPrice || 0;
             let activeTimeCost = (customPrice > 0) ? customPrice : currentPeriodCost;
@@ -1857,7 +1913,6 @@
             let currentDay = new Date().getDate();
             if(currentDay > 31) currentDay = 31;
 
-            // صياغة منظمة وواضحة لكل إجراء داخل قوس مستقل: (ثابت 10ج) (الوقت 15 د) (تراكمي 15 د) (تراكمي ثابت 10ج)
             let playedParts = [];
             if (t.periodsLog && t.periodsLog.length > 0) {
                 t.periodsLog.forEach(p => {
@@ -1950,8 +2005,15 @@
 
             alert(`✅ تم إغلاق وتصدير الفاتورة الكاملة بنجاح!\nإجمالي الفاتورة: ${grandTotal} ج.م`);
         }
+
+        function updateDayVacationBadgeUI(day, rowTotal) {
+            let badgeSlot = document.getElementById(`vacation-badge-day-${day}`);
+            if (!badgeSlot) return;
+            let [activeYear, activeMonth] = currentActiveMonthKey.split('-').map(Number);
+            let isVacation = (rowTotal === 0) && isDayEligibleForVacation(activeYear, activeMonth, day);
+            badgeSlot.innerHTML = isVacation ? '<span class="vacation-badge">🏖️ إجازة</span>' : '';
+        }
         
-        // 🚀 بناء جدول الـ 31 يوماً دفعة واحدة بدون تقطيع
         function initDailyTable() {
             const tbody = document.getElementById('daily-table-body');
             if (!tbody) return;
@@ -1964,13 +2026,15 @@
             let currentRealYear = todayObj.getFullYear();
             let currentRealMonth = todayObj.getMonth() + 1;
             let [activeYear, activeMonth] = currentActiveMonthKey.split('-').map(Number);
+            let daysInMonth = new Date(activeYear, activeMonth, 0).getDate();
 
             let rowsHTML = '';
-            for (let i = 1; i <= 31; i++) {
+            for (let i = 1; i <= daysInMonth; i++) {
                 if(!monthData.dailyData[i]) monthData.dailyData[i] = { ps: 0, drink: 0, indomie: 0, grocery: 0 };
                 let d = monthData.dailyData[i];
                 let rowTotal = (d.ps || 0) + (d.drink || 0) + (d.indomie || 0) + (d.grocery || 0);
                 let isToday = (i === currentRealDay && activeYear === currentRealYear && activeMonth === currentRealMonth);
+                let isVacation = (rowTotal === 0) && isDayEligibleForVacation(activeYear, activeMonth, i);
                 let rowClass = isToday ? 'today-highlight' : '';
 
                 rowsHTML += `
@@ -1978,6 +2042,7 @@
                         <td style="font-weight:bold;">
                             يوم ${i}
                             ${isToday ? '<br><span style="color:var(--accent); font-size:0.75rem;">(اليوم)</span>' : ''}
+                            <div id="vacation-badge-day-${i}">${isVacation ? '<span class="vacation-badge">🏖️ إجازة</span>' : ''}</div>
                         </td>
                         <td>${createCellHTML(i, 'ps', d.ps, '🎮 بلايستيشن')}</td>
                         <td>${createCellHTML(i, 'drink', d.drink, '☕ مشروبات')}</td>
@@ -2053,6 +2118,8 @@
             let rowTotal = (d.ps || 0) + (d.drink || 0) + (d.indomie || 0) + (d.grocery || 0);
             let totalCell = document.getElementById(`total-day-${day}`);
             if(totalCell) totalCell.innerText = rowTotal + ' ج.م';
+
+            updateDayVacationBadgeUI(day, rowTotal);
 
             if (!skipSave) {
                 updateQuickTodayTotalView();
@@ -2314,6 +2381,18 @@
                 netProfitElem.style.color = netProfit >= 0 ? '#22c55e' : '#ef4444';
             }
 
+            const vacStats = getMonthVacationStats(currentActiveMonthKey, monthData);
+            const vacElem = document.getElementById('month-vacation-days');
+            const workSummaryElem = document.getElementById('month-working-summary');
+            const avgPerWorkDay = vacStats.workingDaysCount > 0 ? Math.round(monthGrossIncome / vacStats.workingDaysCount) : 0;
+
+            if (vacElem) {
+                vacElem.innerText = `${vacStats.vacationCount} يوم`;
+            }
+            if (workSummaryElem) {
+                workSummaryElem.innerText = `أيام التشغيل: ${vacStats.workingDaysCount} | متوسط يوم التشغيل: ${avgPerWorkDay} ج.م`;
+            }
+
             let catKeys = ['ps', 'indomie', 'drink', 'grocery'];
             catKeys.forEach(k => {
                 let catIncome = 0;
@@ -2352,22 +2431,28 @@
                 let currentRealYear = todayObj.getFullYear();
                 let currentRealMonth = todayObj.getMonth() + 1;
                 let [activeYear, activeMonth] = currentActiveMonthKey.split('-').map(Number);
+                let daysInMonth = new Date(activeYear, activeMonth, 0).getDate();
 
                 let breakdownHTML = '';
-                for (let i = 1; i <= 31; i++) {
+                for (let i = 1; i <= daysInMonth; i++) {
                     let d = monthData.dailyData && monthData.dailyData[i] ? monthData.dailyData[i] : { ps: 0, drink: 0, indomie: 0, grocery: 0 };
                     let dayTotal = (d.ps || 0) + (d.drink || 0) + (d.indomie || 0) + (d.grocery || 0);
                     let isToday = (i === currentRealDay && activeYear === currentRealYear && activeMonth === currentRealMonth);
+                    let isVacation = (dayTotal === 0) && isDayEligibleForVacation(activeYear, activeMonth, i);
                     let rowClass = isToday ? 'today-highlight' : '';
 
                     breakdownHTML += `
                         <tr class="${rowClass}">
-                            <td><b>يوم ${i}</b> ${isToday ? '<span style="color:var(--accent); font-size:0.75rem;">(اليوم)</span>' : ''}</td>
+                            <td>
+                                <b>يوم ${i}</b>
+                                ${isToday ? '<span style="color:var(--accent); font-size:0.75rem;">(اليوم)</span>' : ''}
+                                ${isVacation ? '<br><span class="vacation-badge">🏖️ إجازة</span>' : ''}
+                            </td>
                             <td style="color:var(--accent);">${d.ps || 0} ج.م</td>
                             <td>${d.drink || 0} ج.م</td>
                             <td>${d.indomie || 0} ج.م</td>
                             <td>${d.grocery || 0} ج.م</td>
-                            <td style="color:#22c55e; font-weight:bold;">${dayTotal} ج.م</td>
+                            <td style="color:${dayTotal > 0 ? '#22c55e' : '#f59e0b'}; font-weight:bold;">${dayTotal > 0 ? dayTotal + ' ج.م' : 'إجازة'}</td>
                         </tr>
                     `;
                 }
@@ -2397,6 +2482,7 @@
                         mExpenses = mObj.expensesCount || 0;
                     }
 
+                    let mVacStats = getMonthVacationStats(mKey, mObj);
                     let mNet = mIncome - mExpenses;
                     yearTotalProfit += mNet;
 
@@ -2405,6 +2491,7 @@
                             <td><b>${monthNames[m-1]} 2026</b></td>
                             <td style="color:var(--accent); font-weight:bold;">${mIncome} ج.م</td>
                             <td style="color:#ef4444; font-weight:bold;">${mExpenses} ج.م</td>
+                            <td style="color:#f59e0b; font-weight:bold;">${mVacStats.vacationCount} يوم</td>
                             <td style="color:${mNet >= 0 ? '#22c55e' : '#ef4444'}; font-weight:bold;">${mNet} ج.م</td>
                         </tr>
                     `;
@@ -2451,7 +2538,6 @@
         function saveData() {
             if (isSyncingFromCloud) return;
 
-            // ✅ تحديث التابات الأخرى فوراً عند أي تعديل مالي أو يومي
             markAllTabsDirty();
             if (activeTabId === 'reports') {
                 updateReports();
@@ -2530,7 +2616,6 @@
                         }));
                     }, 0);
                     
-                    // ✅ دائماً علّم التابات أنها تحتاج تحديث حتى لو كنت في صفحة الأجهزة
                     loadMonthDataToUI();
                 });
 
