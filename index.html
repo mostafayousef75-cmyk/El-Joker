@@ -1649,27 +1649,63 @@
             if (!container) return;
 
             let orderChanged = false;
+            let activeCards = [];
+            let inactiveCards = [];
 
             devices.forEach((dev, baseIdx) => {
                 let cardElem = getDevCardElem(dev.id);
                 if (!cardElem) return;
 
                 let t = timerData[dev.id];
-                let isActive = t && (t.startTime > 0 || t.seconds > 0 || t.isPaused || t.isFinished);
+                let isActive = t && (
+                    t.startTime > 0 ||
+                    t.seconds > 0 ||
+                    t.isPaused ||
+                    t.isFinished ||
+                    (t.accumulatedCost || 0) > 0
+                );
 
                 if (isActive) {
-                    let activeRank = t.startTime ? Math.floor(t.startTime / 1000) : 1;
-                    let newOrder = -2000000000 + activeRank;
-                    if (cardLastOrder[dev.id] !== newOrder) {
-                        cardLastOrder[dev.id] = newOrder;
-                        orderChanged = true;
-                    }
-                    cardElem.style.order = newOrder;
-                } else if (cardLastOrder[dev.id] !== undefined) {
-                    cardElem.style.order = cardLastOrder[dev.id];
+                    activeCards.push({ dev, baseIdx, cardElem, t });
                 } else {
-                    cardElem.style.order = baseIdx;
+                    inactiveCards.push({ dev, baseIdx, cardElem });
                 }
+            });
+
+            // الأجهزة الشغالة دائماً في المقدمة ورا بعض (الأحدث تشغيلاً رقم 1)
+            activeCards.sort((a, b) => {
+                let timeA = a.t.startTime || a.t.lastActionTime || 0;
+                let timeB = b.t.startTime || b.t.lastActionTime || 0;
+                if (timeB !== timeA) return timeB - timeA;
+                return a.baseIdx - b.baseIdx;
+            });
+
+            activeCards.forEach((item, idx) => {
+                let activeOrder = -10000 + idx;
+                if (cardLastOrder[item.dev.id] !== activeOrder) {
+                    cardLastOrder[item.dev.id] = activeOrder;
+                    orderChanged = true;
+                }
+                item.cardElem.style.order = activeOrder;
+            });
+
+            // الأجهزة غير الشغالة تفضل بعد الشغال في مكانها الأصلي/النسبي بدون تثبيت يعطل الحركة
+            inactiveCards.sort((a, b) => {
+                let prevA = cardLastOrder[a.dev.id];
+                let prevB = cardLastOrder[b.dev.id];
+                let posA = (typeof prevA === 'number' && prevA > 0) ? prevA : (a.baseIdx + 1);
+                let posB = (typeof prevB === 'number' && prevB > 0) ? prevB : (b.baseIdx + 1);
+                if (posA !== posB) return posA - posB;
+                return a.baseIdx - b.baseIdx;
+            });
+
+            inactiveCards.forEach((item, idx) => {
+                let inactiveOrder = idx + 1;
+                if (cardLastOrder[item.dev.id] !== inactiveOrder) {
+                    cardLastOrder[item.dev.id] = inactiveOrder;
+                    orderChanged = true;
+                }
+                item.cardElem.style.order = inactiveOrder;
             });
 
             if (orderChanged) {
