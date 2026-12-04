@@ -3,277 +3,290 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام إدارة محل البلايستيشن - Mostafa Yosef</title>
-    
-    <!-- مكتبات Firebase السحابية -->
+    <title>نظام إدارة محل البلايستيشن</title>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-
     <style>
         :root {
-            --bg-color: #000000;
-            --card-bg: #0a0a0a;
+            --bg-color: #050505;
+            --card-bg: #111111;
+            --text-color: #f8fafc;
             --accent: #d4af37;
-            --text-color: #f5f5f5;
-            --success: #22c55e;
+            --accent-hover: #b49428;
             --danger: #ef4444;
+            --success: #22c55e;
             --warning: #f59e0b;
-            --border-color: #222222;
-            --input-bg: #141414;
-            --running-color: #9f1239;
-            --running-glow: rgba(159, 18, 57, 0.6);
-            --running-bg: rgba(159, 18, 57, 0.05);
+            --border-color: #27272a;
+            --input-bg: #18181b;
+            --running-color: #22c55e;
+            --running-bg: rgba(34, 197, 94, 0.06);
+            --running-glow: rgba(34, 197, 94, 0.35);
         }
 
         body.theme-charcoal {
-            --bg-color: #121824;
-            --card-bg: #1e293b;
-            --accent: #38bdf8;
-            --text-color: #f8fafc;
-            --border-color: #334155;
-            --input-bg: #0f172a;
-            --running-color: #10b981;
-            --running-glow: rgba(16, 185, 129, 0.6);
-            --running-bg: rgba(16, 185, 129, 0.05);
+            --bg-color: #18181b;
+            --card-bg: #27272a;
+            --text-color: #f4f4f5;
+            --accent: #eab308;
+            --accent-hover: #ca8a04;
+            --border-color: #3f3f46;
+            --input-bg: #1f1f23;
         }
 
         body.theme-dark-blue {
-            --bg-color: #030712;
-            --card-bg: #0f172a;
-            --accent: #6366f1;
-            --text-color: #f3f4f6;
-            --border-color: #1e293b;
-            --input-bg: #020617;
-            --running-color: #f59e0b;
-            --running-glow: rgba(245, 158, 11, 0.6);
-            --running-bg: rgba(245, 158, 11, 0.05);
+            --bg-color: #0b1120;
+            --card-bg: #1e293b;
+            --text-color: #f8fafc;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --border-color: #334155;
+            --input-bg: #0f172a;
         }
 
         body.theme-light {
             --bg-color: #f1f5f9;
             --card-bg: #ffffff;
-            --accent: #2563eb;
             --text-color: #0f172a;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
             --border-color: #cbd5e1;
             --input-bg: #f8fafc;
-            --running-color: #7c3aed;
-            --running-glow: rgba(124, 58, 237, 0.5);
-            --running-bg: rgba(124, 58, 237, 0.05);
         }
 
-        body.theme-light .timer-display {
-            color: #0f172a !important;
-            font-weight: bold !important;
-        }
-
-        body.theme-light .periods-log {
-            color: #0f172a !important;
-            font-weight: bold !important;
-        }
-
-        body.theme-light [id^="booked-badge-"] {
-            color: #0f172a !important;
-            background: rgba(15, 23, 42, 0.08) !important;
-            border-color: rgba(15, 23, 42, 0.35) !important;
-        }
-
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
             margin: 0;
             padding: 20px;
-            transition: background-color 0.2s, color 0.2s;
+            transition: background-color 0.3s, color 0.3s;
         }
-
-        input[type=number]::-webkit-inner-spin-button, 
-        input[type=number]::-webkit-outer-spin-button { 
-            -webkit-appearance: none; 
-            margin: 0; 
-        }
-        input[type=number] { -moz-appearance: textfield; }
 
         .header-container {
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            margin-bottom: 15px;
-            gap: 10px;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
         }
 
-        h1 { margin: 0; color: var(--accent); }
-        .author-tag { color: #94a3b8; font-size: 0.9rem; }
+        h1 { margin: 0; color: var(--accent); font-size: 1.75rem; }
+        .author-tag { font-size: 0.9rem; color: #94a3b8; margin-top: 4px; display: flex; align-items: center; gap: 10px; }
+        .status-badge { background: #22c55e; color: #fff; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
 
-        .top-tools {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
+        .top-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-        .tool-btn, .tool-select {
-            background: var(--card-bg);
+        .tool-select, .tool-btn, .tool-select-danger {
+            background-color: var(--card-bg);
             color: var(--text-color);
-            border: 1px solid var(--accent);
-            padding: 8px 12px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.9rem;
-        }
-
-        .tool-select-danger {
-            background: var(--card-bg);
-            color: var(--danger);
-            border: 1px solid var(--danger);
+            border: 1px solid var(--border-color);
             padding: 8px 12px;
             border-radius: 8px;
             cursor: pointer;
             font-weight: bold;
             font-size: 0.9rem;
+            transition: all 0.2s;
         }
+        .tool-select:hover, .tool-btn:hover { border-color: var(--accent); }
+        .tool-select-danger { border-color: var(--danger); color: var(--danger); }
 
         .month-selector-bar {
-            background: var(--card-bg);
+            background-color: var(--card-bg);
             padding: 12px 20px;
             border-radius: 10px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
-            border: 1px solid var(--border-color);
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 15px;
         }
 
         .month-selector-bar select {
-            padding: 8px 12px;
-            background: var(--input-bg);
+            background-color: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--accent);
+            padding: 6px 12px;
             border-radius: 6px;
             font-weight: bold;
             font-size: 1rem;
+            cursor: pointer;
         }
 
         .nav-tabs {
             display: flex;
-            justify-content: center;
-            gap: 8px;
-            margin-bottom: 20px;
+            gap: 10px;
+            margin-bottom: 25px;
             flex-wrap: wrap;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
         }
 
         .tab-btn {
-            background: var(--card-bg);
+            background-color: var(--card-bg);
             color: var(--text-color);
-            border: 1px solid var(--accent);
-            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            padding: 10px 20px;
             border-radius: 8px;
             cursor: pointer;
-            font-size: 14px;
             font-weight: bold;
+            font-size: 1rem;
+            transition: 0.2s;
         }
 
-        .tab-btn.active { background: var(--accent); color: #000; }
+        .tab-btn.active {
+            background-color: var(--accent);
+            color: #000;
+            border-color: var(--accent);
+        }
+
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
         .grid { display: grid; gap: 20px; }
-        .grid.layout-standard { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-        .grid.layout-compact { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-        .grid.layout-large { grid-template-columns: 1fr; }
+        .grid.layout-standard { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+        .grid.layout-compact { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+        .grid.layout-large { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 24px; }
 
         .card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 20px;
+            background-color: var(--card-bg);
             border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 18px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            position: relative;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
-        
-        .device-title { font-size: 1.4rem; color: var(--accent); text-align: center; font-weight: bold; }
-        
-        .rate-box {
+
+        .grid.layout-compact .card { padding: 12px; border-radius: 10px; }
+        .grid.layout-compact .timer-display { font-size: 1.5rem; margin: 8px 0; }
+        .grid.layout-compact .btn { padding: 6px 8px; font-size: 0.8rem; }
+
+        .device-title {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--accent);
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .drag-handle {
+            cursor: grab;
             background: var(--input-bg);
-            padding: 8px;
+            border: 1px solid var(--border-color);
+            padding: 3px 8px;
             border-radius: 6px;
-            text-align: center;
-            margin: 10px 0;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+        .drag-handle:active { cursor: grabbing; }
+
+        .rate-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
             font-size: 0.9rem;
         }
         .rate-box input {
-            width: 60px;
-            padding: 4px;
-            background: var(--card-bg);
+            width: 75px;
+            padding: 4px 8px;
+            background: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
+            border-radius: 6px;
             text-align: center;
             font-weight: bold;
-            border-radius: 4px;
         }
-
-        .timer-display { font-size: 2.2rem; font-family: monospace; text-align: center; margin: 10px 0; color: #fde047; }
-        .timer-display.finished { color: var(--danger); animation: blink 0.6s infinite; }
-
-        @keyframes blink { 50% { opacity: 0.2; } }
-
-        .btn-group { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; margin-bottom: 15px; }
-        .btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; color: #fff; }
-        
-        .btn-open-time { background: #059669; color: #fff; } 
-        .btn-pause     { background: #8b5cf6; color: #fff; } 
-        .btn-resume    { background: #0ea5e9; color: #fff; } 
-        
-        .btn-reset { background: #64748b; }
-        .btn-add { background: var(--warning); color: #000; }
-        .btn-timer { background: var(--accent); color: #000; }
-        .btn-accumulate { background: #d97706; color: #fff; }
 
         .controls-box {
-            background: var(--input-bg);
-            padding: 10px;
-            border-radius: 8px;
-            margin-bottom: 10px;
-            text-align: center;
-            font-size: 0.9rem;
             display: flex;
-            gap: 6px;
-            justify-content: center;
-            align-items: center;
             flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
         }
-
         .controls-box input {
-            width: 50px;
-            padding: 4px;
-            text-align: center;
-            background: var(--card-bg);
+            width: 60px;
+            padding: 5px;
+            background: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            border-radius: 4px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
         }
+
+        .timer-display {
+            font-size: 2.2rem;
+            font-weight: bold;
+            text-align: center;
+            margin: 12px 0;
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+        .timer-display.finished { color: var(--danger); animation: pulse 1s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .btn {
+            border: none;
+            padding: 8px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.85rem;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn:active { transform: scale(0.98); }
+
+        .btn-timer { background-color: var(--accent); color: #000; }
+        .btn-open-time { background-color: #3b82f6; color: #fff; }
+        .btn-pause { background-color: var(--warning); color: #000; }
+        .btn-resume { background-color: var(--success); color: #fff; }
+        .btn-accumulate { background-color: #8b5cf6; color: #fff; }
+        .btn-reset { background-color: #64748b; color: #fff; }
+        .btn-add { background-color: var(--success); color: #fff; }
 
         .item-inputs {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: 1fr 1fr;
             gap: 8px;
-            margin-top: 10px;
-            font-size: 0.9rem;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
         }
-
+        .item-inputs label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-weight: bold;
+        }
         .item-inputs input {
-            width: 60px;
+            width: 100%;
             padding: 5px;
-            border-radius: 4px;
-            border: 1px solid var(--border-color);
             background: var(--input-bg);
             color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
             text-align: center;
         }
 
@@ -281,68 +294,35 @@
             background: var(--input-bg);
             padding: 10px;
             border-radius: 8px;
-            margin-top: 12px;
-            text-align: center;
+            border: 1px solid var(--border-color);
             font-weight: bold;
-            color: var(--accent);
-            border: 1px dashed var(--accent);
+            text-align: center;
+            font-size: 0.95rem;
         }
-
         .periods-log {
-            font-size: 0.8rem;
-            color: #38bdf8;
-            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #94a3b8;
+            margin-top: 5px;
             font-weight: normal;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            background: var(--card-bg);
-            margin-top: 15px;
-            border-radius: 8px;
+            background-color: var(--card-bg);
+            border-radius: 10px;
             overflow: hidden;
+            margin-top: 10px;
         }
-
         th, td {
             border: 1px solid var(--border-color);
             padding: 10px;
             text-align: center;
-            vertical-align: middle;
         }
-
-        th { background: var(--accent); color: #000; font-size: 0.95rem; }
-        
-        .today-highlight {
-            background-color: rgba(212, 175, 55, 0.15) !important;
-            border: 2px solid var(--accent);
-        }
-
-        .vacation-row {
-            background-color: rgba(251, 191, 36, 0.04);
-        }
-
-        .vacation-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            margin-top: 5px;
-            padding: 3px 9px;
-            border-radius: 999px;
-            font-size: 0.74rem;
-            font-weight: 800;
-            color: #fbbf24;
-            background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.12));
-            border: 1px solid rgba(251, 191, 36, 0.55);
-            box-shadow: 0 0 10px rgba(245, 158, 11, 0.14);
-            letter-spacing: 0.2px;
-        }
-
-        body.theme-light .vacation-badge {
-            color: #92400e;
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.16));
-            border-color: rgba(217, 119, 6, 0.45);
-            box-shadow: none;
+        th {
+            background-color: var(--input-bg);
+            color: var(--accent);
+            font-weight: bold;
         }
 
         .add-input-group {
@@ -352,95 +332,89 @@
             align-items: center;
         }
         .add-input-group input {
-            width: 50px;
-            padding: 5px;
+            width: 55px;
+            padding: 4px;
             background: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            text-align: center;
             border-radius: 4px;
+            text-align: center;
         }
+
         .action-btn {
-            padding: 5px 8px;
-            border-radius: 6px;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
-            border: none;
-            color: white;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 2px;
+            font-size: 0.85rem;
         }
-        .btn-plus { background: var(--success); }
-        .btn-minus { background: var(--danger); }
-        .btn-edit { background: #3b82f6; }
+        .btn-plus { background-color: var(--success); color: #fff; }
+        .btn-minus { background-color: var(--danger); color: #fff; }
+        .btn-edit { background-color: var(--warning); color: #000; }
+
+        .today-highlight { background-color: rgba(212, 175, 55, 0.12) !important; }
+        .vacation-row { background-color: rgba(251, 191, 36, 0.06); }
+        .vacation-badge {
+            display: inline-block;
+            background: rgba(251, 191, 36, 0.16);
+            color: #fbbf24;
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: bold;
+            margin-top: 4px;
+        }
 
         .inventory-row {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             margin-bottom: 12px;
-            align-items: center;
-            flex-wrap: wrap;
-            background: var(--input-bg);
-            padding: 8px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
         }
         .inventory-row input {
-            padding: 6px;
-            background: var(--card-bg);
+            padding: 7px;
+            background: var(--input-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
             border-radius: 6px;
         }
-
         .purchased-items-list {
-            margin-top: 15px;
-            border-top: 1px dashed var(--border-color);
-            padding-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 200px;
+            overflow-y: auto;
         }
         .purchased-item-card {
-            background: var(--input-bg);
-            border: 1px solid var(--border-color);
-            padding: 8px 12px;
-            border-radius: 6px;
-            margin-bottom: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 5px;
+            background: var(--input-bg);
+            padding: 7px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            font-size: 0.9rem;
         }
-        .purchased-item-info { font-size: 0.9rem; font-weight: bold; }
 
         .stats-box {
             background: var(--card-bg);
+            border: 1px solid var(--border-color);
             padding: 20px;
             border-radius: 12px;
             text-align: center;
             margin-bottom: 20px;
-            border: 1px solid var(--border-color);
         }
-        .stats-box h3 { color: var(--accent); margin-top: 0; }
-        .money-display { font-size: 2rem; font-weight: bold; }
-        
-        .status-badge {
-            font-size: 0.8rem;
-            padding: 4px 8px;
-            border-radius: 4px;
-            background: var(--success);
-            color: white;
-            font-weight: bold;
-        }
+        .money-display { font-size: 2rem; font-weight: bold; margin-top: 8px; }
 
         .accordion-header {
-            background: var(--input-bg);
-            color: var(--accent);
-            padding: 12px 18px;
-            border-radius: 8px;
+            background: var(--card-bg);
+            padding: 14px 18px;
+            border-radius: 10px;
             cursor: pointer;
-            font-size: 1.1rem;
             font-weight: bold;
+            font-size: 1.05rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -841,6 +815,11 @@
         ];
 
         let timerData = {};
+        let cardLastOrder = {};
+        let cardLastRunSeq = {};
+        let frozenStoppedRank = {};
+        let cardDisplayOrder = [];
+        let runSeqCounter = 0;
         let allMonthsData = {};
         let currentActiveMonthKey = "2026-10";
         let masterAlarmInterval = null; 
@@ -856,6 +835,38 @@
             dirtyTabs.inventory = true;
             dirtyTabs.finance = true;
             dirtyTabs.reports = true;
+        }
+
+        function ensureCardDisplayOrder() {
+            const validIds = devices.map(d => d.id);
+            if (!Array.isArray(cardDisplayOrder) || cardDisplayOrder.length === 0) {
+                try {
+                    const saved = JSON.parse(localStorage.getItem('ps_card_display_order') || 'null');
+                    if (Array.isArray(saved)) cardDisplayOrder = saved.slice();
+                } catch (e) {}
+            }
+            if (!Array.isArray(cardDisplayOrder)) cardDisplayOrder = [];
+
+            cardDisplayOrder = cardDisplayOrder.filter(id => validIds.includes(id));
+            validIds.forEach(id => {
+                if (!cardDisplayOrder.includes(id)) {
+                    cardDisplayOrder.push(id);
+                }
+            });
+        }
+
+        function saveCardDisplayOrder() {
+            try {
+                localStorage.setItem('ps_card_display_order', JSON.stringify(cardDisplayOrder));
+            } catch (e) {}
+            if (db && navigator.onLine && !isSyncingFromCloud) {
+                db.ref('ps_lounge_data/cardDisplayOrder').set(cardDisplayOrder);
+            }
+        }
+
+        function isCardActivelyRunning(devId) {
+            const t = timerData[devId];
+            return Boolean(t && !t.isFinished && !t.isPaused && t.startTime > 0);
         }
 
         function isDayCompletedForVacation(year, month, day) {
@@ -1146,10 +1157,34 @@
             if (!cardElem) return;
             let targetIdx = parseInt(cardElem.getAttribute('data-idx'));
             if (draggedSrcIdx === null || draggedSrcIdx === targetIdx) return;
+
+            let srcDevId = devices[draggedSrcIdx]?.id;
+            let targetDevId = devices[targetIdx]?.id;
+
             let tempDev = devices[draggedSrcIdx];
             devices[draggedSrcIdx] = devices[targetIdx];
             devices[targetIdx] = tempDev;
             draggedSrcIdx = null;
+
+            ensureCardDisplayOrder();
+            if (srcDevId !== undefined && targetDevId !== undefined) {
+                let idxA = cardDisplayOrder.indexOf(srcDevId);
+                let idxB = cardDisplayOrder.indexOf(targetDevId);
+                if (idxA !== -1 && idxB !== -1) {
+                    let tmpId = cardDisplayOrder[idxA];
+                    cardDisplayOrder[idxA] = cardDisplayOrder[idxB];
+                    cardDisplayOrder[idxB] = tmpId;
+                    saveCardDisplayOrder();
+                }
+            }
+
+            cardLastOrder = {};
+            cardLastRunSeq = {};
+            frozenStoppedRank = {};
+            runSeqCounter = 0;
+            localStorage.removeItem('ps_card_last_order');
+            localStorage.removeItem('ps_card_run_seq');
+            localStorage.removeItem('ps_card_frozen_rank');
             saveDevicesOrder();
             initDevices();
         }
@@ -1163,9 +1198,63 @@
             return document.querySelector(`.card[data-devid="${devId}"]`);
         }
 
+        function recordDeviceRunOrder(devId) {
+            runSeqCounter = (runSeqCounter || 0) + 1;
+            cardLastRunSeq[devId] = runSeqCounter;
+            delete frozenStoppedRank[devId];
+
+            ensureCardDisplayOrder();
+            cardDisplayOrder = [devId, ...cardDisplayOrder.filter(id => id !== devId)];
+            saveCardDisplayOrder();
+
+            try {
+                localStorage.setItem('ps_card_run_seq', JSON.stringify({
+                    counter: runSeqCounter,
+                    map: cardLastRunSeq
+                }));
+                localStorage.setItem('ps_card_frozen_rank', JSON.stringify(frozenStoppedRank));
+            } catch (e) {}
+            if (db && navigator.onLine && !isSyncingFromCloud) {
+                db.ref(`ps_lounge_data/cardRunSeq`).set({
+                    counter: runSeqCounter,
+                    map: cardLastRunSeq,
+                    frozenRank: frozenStoppedRank
+                });
+            }
+        }
+
         function initDevices() {
             const container = document.getElementById('devices-grid');
             if (!container) return;
+
+            ensureCardDisplayOrder();
+
+            try {
+                const savedOrders = localStorage.getItem('ps_card_last_order');
+                if (savedOrders) {
+                    const parsedOrders = JSON.parse(savedOrders);
+                    if (parsedOrders && typeof parsedOrders === 'object') {
+                        cardLastOrder = { ...parsedOrders, ...cardLastOrder };
+                    }
+                }
+                const savedRunSeq = localStorage.getItem('ps_card_run_seq');
+                if (savedRunSeq) {
+                    const parsedSeq = JSON.parse(savedRunSeq);
+                    if (parsedSeq && typeof parsedSeq === 'object') {
+                        runSeqCounter = Math.max(runSeqCounter, parsedSeq.counter || 0);
+                        if (parsedSeq.map && typeof parsedSeq.map === 'object') {
+                            cardLastRunSeq = { ...parsedSeq.map, ...cardLastRunSeq };
+                        }
+                    }
+                }
+                const savedFrozen = localStorage.getItem('ps_card_frozen_rank');
+                if (savedFrozen) {
+                    const parsedFrozen = JSON.parse(savedFrozen);
+                    if (parsedFrozen && typeof parsedFrozen === 'object') {
+                        frozenStoppedRank = { ...parsedFrozen, ...frozenStoppedRank };
+                    }
+                }
+            } catch (e) {}
             
             const todayNum = new Date(getUnifiedTime()).getDate();
             if(document.getElementById('quick-panel-title')) {
@@ -1491,6 +1580,7 @@
                     saveDeviceSession(dev.id);
                 }
             });
+            sortDeviceCards();
         }
 
         function syncInputsMemoryOnly(devId) {
@@ -1519,6 +1609,8 @@
             t.isPaused = false;
             t.isFinished = false;
             t.alarmDismissed = false;
+
+            recordDeviceRunOrder(devId);
 
             updateDisplay(devId);
             updateLiveBill(devId);
@@ -1551,6 +1643,8 @@
             t.isPaused = false;
             t.isFinished = false;
             t.alarmDismissed = false;
+
+            recordDeviceRunOrder(devId);
 
             updateDisplay(devId);
             updateLiveBill(devId);
@@ -1636,44 +1730,38 @@
             const container = document.getElementById('devices-grid');
             if (!container) return;
 
-            // ترتيب الكروت الشغالة فعلياً (غير المنتهية) دائماً في الأول (الأحدث تشغيلاً في المقدمة)
-            // أما الكارت الذي انتهى وقته أو تم إغلاقه أو تصفيره فيخرج من المقدمة ويبقى في مكانه الحالي دون العودة لأصله،
-            // ويتحرك بشكل طبيعي جنباً إلى جنب عند تشغيل أجهزة أخرى
-            let runningCards = [];
-            let nonRunningCards = [];
+            ensureCardDisplayOrder();
 
-            devices.forEach((dev, baseIdx) => {
-                let cardElem = getDevCardElem(dev.id);
-                if (!cardElem) return;
+            const runningIds = cardDisplayOrder
+                .filter(id => isCardActivelyRunning(id))
+                .sort((a, b) => {
+                    const seqDiff = (cardLastRunSeq[b] || 0) - (cardLastRunSeq[a] || 0);
+                    if (seqDiff !== 0) return seqDiff;
+                    const timeDiff = (timerData[b]?.startTime || 0) - (timerData[a]?.startTime || 0);
+                    if (timeDiff !== 0) return timeDiff;
+                    return cardDisplayOrder.indexOf(a) - cardDisplayOrder.indexOf(b);
+                });
 
-                let t = timerData[dev.id];
-                let isActiveRunning = Boolean(
-                    t &&
-                    !t.isFinished &&
-                    t.startTime > 0
-                );
+            const otherIds = cardDisplayOrder.filter(id => !isCardActivelyRunning(id));
+            const finalOrder = [...runningIds, ...otherIds];
 
-                if (isActiveRunning) {
-                    runningCards.push({ dev, baseIdx, cardElem, t });
-                } else {
-                    nonRunningCards.push({ dev, baseIdx, cardElem, t });
+            const orderChanged = finalOrder.some((id, idx) => cardDisplayOrder[idx] !== id);
+            if (orderChanged) {
+                cardDisplayOrder = finalOrder;
+                saveCardDisplayOrder();
+            }
+
+            cardDisplayOrder.forEach((devId, idx) => {
+                const cardElem = getDevCardElem(devId);
+                if (cardElem) {
+                    cardElem.style.order = idx + 1;
+                    cardLastOrder[devId] = idx + 1;
                 }
             });
 
-            runningCards.sort((a, b) => {
-                let timeA = a.t.startTime || a.t.lastActionTime || 0;
-                let timeB = b.t.startTime || b.t.lastActionTime || 0;
-                if (timeB !== timeA) return timeB - timeA;
-                return a.baseIdx - b.baseIdx;
-            });
-
-            runningCards.forEach((item, idx) => {
-                item.cardElem.style.order = String(-(runningCards.length - idx));
-            });
-
-            nonRunningCards.forEach((item) => {
-                item.cardElem.style.order = "0";
-            });
+            try {
+                localStorage.setItem('ps_card_last_order', JSON.stringify(cardLastOrder));
+            } catch (e) {}
         }
 
         function stopTimer(devId) {
@@ -1702,6 +1790,7 @@
                 updateDisplay(devId);
                 updateStopBtnState(devId, "▶️ استكمال", "btn-resume");
                 if (!t.isFinished) setCardState(devId, 'paused');
+                sortDeviceCards();
                 saveDeviceSession(devId);
             } else {
                 t.isPaused = false;
@@ -1712,12 +1801,12 @@
                     t.startTime = now - (t.seconds * 1000);
                 }
 
+                recordDeviceRunOrder(devId);
+
                 runInterval(devId);
                 updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
-                if (!t.isFinished) {
-                    setCardState(devId, 'running');
-                    sortDeviceCards();
-                }
+                if (!t.isFinished) setCardState(devId, 'running');
+                sortDeviceCards();
                 saveDeviceSession(devId);
             }
         }
@@ -1754,6 +1843,9 @@
                     updateStopBtnState(devId, "▶️ استكمال", "btn-resume");
                     setCardState(devId, 'paused');
                 } else if (t.startTime > 0) {
+                    if (!cardLastRunSeq[devId]) {
+                        recordDeviceRunOrder(devId);
+                    }
                     runInterval(devId);
                     updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
                     setCardState(devId, 'running');
@@ -2633,6 +2725,8 @@
                 } catch(e) {}
             }
 
+            ensureCardDisplayOrder();
+
             let savedTheme = localStorage.getItem('ps_theme') || 'oled';
             let themeSelect = document.getElementById('theme-selector');
             if(themeSelect) themeSelect.value = savedTheme;
@@ -2652,6 +2746,22 @@
             let cloudStatus = document.getElementById('cloud-status');
             
             if (db && navigator.onLine) {
+                db.ref('ps_lounge_data/cardDisplayOrder').on('value', (snapshot) => {
+                    const cloudOrder = snapshot.val();
+                    if (Array.isArray(cloudOrder) && cloudOrder.length > 0 && !isSyncingFromCloud) {
+                        const validIds = devices.map(d => d.id);
+                        const filtered = cloudOrder.filter(id => validIds.includes(id));
+                        validIds.forEach(id => {
+                            if (!filtered.includes(id)) filtered.push(id);
+                        });
+                        cardDisplayOrder = filtered;
+                        try {
+                            localStorage.setItem('ps_card_display_order', JSON.stringify(cardDisplayOrder));
+                        } catch (e) {}
+                        sortDeviceCards();
+                    }
+                });
+
                 db.ref('ps_lounge_data/allMonthsData').on('value', (snapshot) => {
                     const cloudMonths = snapshot.val();
                     if (!cloudMonths || isSyncingFromCloud) return;
@@ -2666,6 +2776,28 @@
                     }, 0);
                     
                     loadMonthDataToUI();
+                });
+
+                db.ref('ps_lounge_data/cardRunSeq').on('value', (snapshot) => {
+                    const seqData = snapshot.val();
+                    if (!seqData || typeof seqData !== 'object') return;
+                    runSeqCounter = Math.max(runSeqCounter, seqData.counter || 0);
+                    if (seqData.map && typeof seqData.map === 'object') {
+                        cardLastRunSeq = { ...seqData.map, ...cardLastRunSeq };
+                        try {
+                            localStorage.setItem('ps_card_run_seq', JSON.stringify({
+                                counter: runSeqCounter,
+                                map: cardLastRunSeq
+                            }));
+                        } catch (e) {}
+                    }
+                    if (seqData.frozenRank && typeof seqData.frozenRank === 'object') {
+                        frozenStoppedRank = { ...seqData.frozenRank, ...frozenStoppedRank };
+                        try {
+                            localStorage.setItem('ps_card_frozen_rank', JSON.stringify(frozenStoppedRank));
+                        } catch (e) {}
+                    }
+                    sortDeviceCards();
                 });
 
                 db.ref('ps_lounge_data/deviceSessions').on('value', (snapshot) => {
@@ -2743,6 +2875,9 @@
                             updateStopBtnState(devId, "▶️ استكمال", "btn-resume");
                             setCardState(devId, 'paused');
                         } else if (currentT.startTime > 0) {
+                            if (!cardLastRunSeq[devId]) {
+                                recordDeviceRunOrder(devId);
+                            }
                             runInterval(devId);
                             setCardState(devId, 'running');
                             updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
