@@ -870,7 +870,6 @@
             if (year > curYear) return false;
             if (month < curMonth) return true;
             if (month > curMonth) return false;
-            // اليوم الحالي نفسه لا يُحسب إجازة أثناءه؛ يبدأ احتسابه بعد انتهاء 11:59 مساءً (عندما يصبح day < curDay)
             return day < curDay;
         }
 
@@ -2069,7 +2068,6 @@
                     <tr id="daily-row-${i}" class="${rowClasses.join(' ')}">
                         <td style="font-weight:bold;">
                             يوم ${i}
-                            ${isToday ? '<br><span style="color:var(--accent); font-size:0.75rem;">(اليوم · حتى 11:59م)</span>' : ''}
                             <div id="vacation-badge-day-${i}">${isVacation ? renderVacationBadgeHTML() : ''}</div>
                         </td>
                         <td>${createCellHTML(i, 'ps', d.ps, '🎮 بلايستيشن')}</td>
