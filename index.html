@@ -889,12 +889,19 @@
             }
         }
 
-        // الكارت الموقّف مؤقتاً يُعامل كأنه شغال ولن يُحرك عند الإيقاف أو الاستئناف
-        function isCardActivelyRunning(devId) {
+        // هل الجهاز له جلسة مفتوحة فعلاً (شغال أو موقوف مؤقتاً ولم ينتهِ)؟
+        function hasActiveSession(devId) {
             const t = timerData[devId];
-            return Boolean(t && !t.isFinished && t.startTime > 0);
+            if (!t || t.isFinished) return false;
+            return Boolean(t.startTime > 0 || t.isPaused || (t.seconds || 0) > 0);
         }
 
+        // الكارت يُعامل كشغال طالما جلسته مفتوحة (سواء يعمل الآن أو موقوف مؤقتاً)
+        function isCardActivelyRunning(devId) {
+            return hasActiveSession(devId);
+        }
+
+        // يُستدعى فقط عند بدء تشغيل جهاز لم يكن شغالاً بالفعل
         function recordDeviceRunOrder(devId) {
             runSeqCounter = (runSeqCounter || 0) + 1;
             cardLastRunSeq[devId] = runSeqCounter;
@@ -1612,9 +1619,12 @@
             updateLiveBill(devId);
         }
 
+        // يطلع للأول فقط إذا بدأ من حالة غير شغالة؛ أما لو شغال أو موقوف مؤقتاً فيبقى في مكانه
         function startStopwatch(devId) {
             syncInputsMemoryOnly(devId);
             let t = timerData[devId];
+            const wasAlreadyActive = hasActiveSession(devId);
+
             if (t.interval) clearInterval(t.interval);
 
             t.seconds = 0;
@@ -1625,7 +1635,9 @@
             t.isFinished = false;
             t.alarmDismissed = false;
 
-            recordDeviceRunOrder(devId);
+            if (!wasAlreadyActive || !cardLastRunSeq[devId]) {
+                recordDeviceRunOrder(devId);
+            }
 
             updateDisplay(devId);
             updateLiveBill(devId);
@@ -1641,9 +1653,12 @@
             saveDeviceSession(devId);
         }
 
+        // يطلع للأول فقط إذا بدأ من حالة غير شغالة؛ أما لو شغال أو موقوف مؤقتاً فيبقى في مكانه
         function startCountdown(devId) {
             syncInputsMemoryOnly(devId);
             let t = timerData[devId];
+            const wasAlreadyActive = hasActiveSession(devId);
+
             if (t.interval) clearInterval(t.interval);
 
             let inputElem = document.getElementById("input-mins-" + devId);
@@ -1659,7 +1674,9 @@
             t.isFinished = false;
             t.alarmDismissed = false;
 
-            recordDeviceRunOrder(devId);
+            if (!wasAlreadyActive || !cardLastRunSeq[devId]) {
+                recordDeviceRunOrder(devId);
+            }
 
             updateDisplay(devId);
             updateLiveBill(devId);
@@ -1852,6 +1869,9 @@
                     setCardState(devId, 'finished');
                     updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
                 } else if (t.isPaused) {
+                    if (!cardLastRunSeq[devId]) {
+                        recordDeviceRunOrder(devId);
+                    }
                     updateStopBtnState(devId, "▶️ استكمال", "btn-resume");
                     setCardState(devId, 'paused');
                 } else if (t.startTime > 0) {
@@ -2878,6 +2898,9 @@
                             updateStopBtnState(devId, "⏹️ إيقاف مؤقت", "btn-pause");
                             if (!currentT.alarmDismissed) startMasterAlarm(dev.name);
                         } else if (currentT.isPaused) {
+                            if (!cardLastRunSeq[devId]) {
+                                recordDeviceRunOrder(devId);
+                            }
                             updateStopBtnState(devId, "▶️ استكمال", "btn-resume");
                             setCardState(devId, 'paused');
                         } else if (currentT.startTime > 0) {
