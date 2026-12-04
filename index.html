@@ -859,7 +859,6 @@
             dirtyTabs.reports = true;
         }
 
-        // اليوم يُعتبر منتهياً ومؤهلاً لاحتساب الإجازة بعد 11:59 مساءً (أي بمجرد دخول يوم جديد بعده)
         function isDayCompletedForVacation(year, month, day) {
             const now = new Date(getUnifiedTime());
             const curYear = now.getFullYear();
@@ -1153,6 +1152,7 @@
             devices[targetIdx] = tempDev;
             draggedSrcIdx = null;
             cardLastOrder = {};
+            localStorage.removeItem('ps_card_last_order');
             saveDevicesOrder();
             initDevices();
         }
@@ -1169,6 +1169,16 @@
         function initDevices() {
             const container = document.getElementById('devices-grid');
             if (!container) return;
+
+            try {
+                const savedOrders = localStorage.getItem('ps_card_last_order');
+                if (savedOrders) {
+                    const parsedOrders = JSON.parse(savedOrders);
+                    if (parsedOrders && typeof parsedOrders === 'object') {
+                        cardLastOrder = { ...parsedOrders, ...cardLastOrder };
+                    }
+                }
+            } catch (e) {}
             
             const todayNum = new Date(getUnifiedTime()).getDate();
             if(document.getElementById('quick-panel-title')) {
@@ -1638,6 +1648,8 @@
             const container = document.getElementById('devices-grid');
             if (!container) return;
 
+            let orderChanged = false;
+
             devices.forEach((dev, baseIdx) => {
                 let cardElem = getDevCardElem(dev.id);
                 if (!cardElem) return;
@@ -1648,7 +1660,10 @@
                 if (isActive) {
                     let activeRank = t.startTime ? Math.floor(t.startTime / 1000) : 1;
                     let newOrder = -2000000000 + activeRank;
-                    cardLastOrder[dev.id] = newOrder;
+                    if (cardLastOrder[dev.id] !== newOrder) {
+                        cardLastOrder[dev.id] = newOrder;
+                        orderChanged = true;
+                    }
                     cardElem.style.order = newOrder;
                 } else if (cardLastOrder[dev.id] !== undefined) {
                     cardElem.style.order = cardLastOrder[dev.id];
@@ -1656,6 +1671,12 @@
                     cardElem.style.order = baseIdx;
                 }
             });
+
+            if (orderChanged) {
+                try {
+                    localStorage.setItem('ps_card_last_order', JSON.stringify(cardLastOrder));
+                } catch (e) {}
+            }
         }
 
         function stopTimer(devId) {
@@ -2741,7 +2762,6 @@
             }
         }
 
-        // مراقبة دخول يوم جديد (بعد 11:59 مساءً) لتحديث الإجازات والتقارير تلقائياً حتى لو الصفحة مفتوحة
         let lastObservedDayKey = "";
         function startMidnightVacationWatcher() {
             const getDayKey = () => {
