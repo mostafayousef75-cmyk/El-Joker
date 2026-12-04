@@ -1649,63 +1649,86 @@
             if (!container) return;
 
             let orderChanged = false;
-            let activeCards = [];
-            let inactiveCards = [];
+            let runningCards = [];
+            let stoppedCards = [];
+
+            // التقاط الموضع البصري الحالي لكل كارت قبل إعادة الترتيب
+            let currentPositions = {};
+            devices.forEach((dev, baseIdx) => {
+                let cardElem = getDevCardElem(dev.id);
+                if (!cardElem) return;
+                let rect = cardElem.getBoundingClientRect();
+                currentPositions[dev.id] = {
+                    top: rect.top,
+                    left: rect.left,
+                    baseIdx: baseIdx,
+                    prevOrder: typeof cardLastOrder[dev.id] === 'number' ? cardLastOrder[dev.id] : (baseIdx + 1)
+                };
+            });
 
             devices.forEach((dev, baseIdx) => {
                 let cardElem = getDevCardElem(dev.id);
                 if (!cardElem) return;
 
                 let t = timerData[dev.id];
-                let isActive = t && (
-                    t.startTime > 0 ||
-                    t.seconds > 0 ||
-                    t.isPaused ||
-                    t.isFinished ||
-                    (t.accumulatedCost || 0) > 0
+                // الكارت الشغال فعلياً فقط (مفتوح أو عد تنازلي جاري) هو اللي يطلع في المقدمة
+                // بمجرد انتهاء الوقت (isFinished) أو إغلاقه، يخرج من المقدمة ويفضل مكانه ولا يرجع لأصله
+                let isRunningNow = Boolean(
+                    t &&
+                    !t.isFinished &&
+                    (
+                        (!t.isPaused && t.startTime > 0) ||
+                        (t.isPaused && t.startTime > 0)
+                    )
                 );
 
-                if (isActive) {
-                    activeCards.push({ dev, baseIdx, cardElem, t });
+                if (isRunningNow) {
+                    runningCards.push({ dev, baseIdx, cardElem, t });
                 } else {
-                    inactiveCards.push({ dev, baseIdx, cardElem });
+                    stoppedCards.push({ dev, baseIdx, cardElem, t });
                 }
             });
 
-            // الأجهزة الشغالة دائماً في المقدمة ورا بعض (الأحدث تشغيلاً رقم 1)
-            activeCards.sort((a, b) => {
+            // 1. الكروت الشغالة دائماً في الأول (الأحدث تشغيلاً رقم 1)
+            runningCards.sort((a, b) => {
                 let timeA = a.t.startTime || a.t.lastActionTime || 0;
                 let timeB = b.t.startTime || b.t.lastActionTime || 0;
                 if (timeB !== timeA) return timeB - timeA;
                 return a.baseIdx - b.baseIdx;
             });
 
-            activeCards.forEach((item, idx) => {
-                let activeOrder = -10000 + idx;
-                if (cardLastOrder[item.dev.id] !== activeOrder) {
-                    cardLastOrder[item.dev.id] = activeOrder;
+            runningCards.forEach((item, idx) => {
+                let runningOrder = -10000 + idx;
+                if (cardLastOrder[item.dev.id] !== runningOrder) {
+                    cardLastOrder[item.dev.id] = runningOrder;
                     orderChanged = true;
                 }
-                item.cardElem.style.order = activeOrder;
+                item.cardElem.style.order = runningOrder;
             });
 
-            // الأجهزة غير الشغالة تفضل بعد الشغال في مكانها الأصلي/النسبي بدون تثبيت يعطل الحركة
-            inactiveCards.sort((a, b) => {
-                let prevA = cardLastOrder[a.dev.id];
-                let prevB = cardLastOrder[b.dev.id];
-                let posA = (typeof prevA === 'number' && prevA > 0) ? prevA : (a.baseIdx + 1);
-                let posB = (typeof prevB === 'number' && prevB > 0) ? prevB : (b.baseIdx + 1);
-                if (posA !== posB) return posA - posB;
-                return a.baseIdx - b.baseIdx;
+            // 2. الكروت غير الشغالة تحافظ على مكانها الحالي بعد الشغال ولا ترجع لمكانها القديم
+            stoppedCards.sort((a, b) => {
+                let posA = currentPositions[a.dev.id];
+                let posB = currentPositions[b.dev.id];
+
+                // لو كان الكارت شغال قبل كده وخلص وقته، نحافظ على ترتيبه الحالي بالنسبة لباقي الكروت الواقفة
+                let rankA = (posA && posA.prevOrder > 0) ? posA.prevOrder : (a.baseIdx + 1);
+                let rankB = (posB && posB.prevOrder > 0) ? posB.prevOrder : (b.baseIdx + 1);
+
+                if (Math.abs((posA?.top || 0) - (posB?.top || 0)) > 15) {
+                    return (posA?.top || 0) - (posB?.top || 0);
+                }
+                if (rankA !== rankB) return rankA - rankB;
+                return (posA?.left || 0) - (posB?.left || 0);
             });
 
-            inactiveCards.forEach((item, idx) => {
-                let inactiveOrder = idx + 1;
-                if (cardLastOrder[item.dev.id] !== inactiveOrder) {
-                    cardLastOrder[item.dev.id] = inactiveOrder;
+            stoppedCards.forEach((item, idx) => {
+                let stoppedOrder = idx + 1;
+                if (cardLastOrder[item.dev.id] !== stoppedOrder) {
+                    cardLastOrder[item.dev.id] = stoppedOrder;
                     orderChanged = true;
                 }
-                item.cardElem.style.order = inactiveOrder;
+                item.cardElem.style.order = stoppedOrder;
             });
 
             if (orderChanged) {
