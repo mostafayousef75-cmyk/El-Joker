@@ -851,13 +851,17 @@
         }
 
         function getAvailableYears(anchorYear) {
-            const yearsSet = new Set([2026, anchorYear, anchorYear + 1]);
-            Object.keys(allMonthsData || {}).forEach(key => {
-                const y = parseInt(String(key).split('-')[0], 10);
-                if (!isNaN(y) && y >= 2020 && y <= 2100) yearsSet.add(y);
-            });
-            return Array.from(yearsSet).sort((a, b) => a - b);
-        }
+    const nowYear = new Date(getUnifiedTime()).getFullYear();
+    const baseYear = Math.max(nowYear, anchorYear || nowYear);
+    const yearsSet = new Set([baseYear, baseYear + 1, baseYear + 2]);
+
+    Object.keys(allMonthsData || {}).forEach(key => {
+        const y = parseInt(String(key).split('-')[0], 10);
+        if (!isNaN(y) && y >= 2020) yearsSet.add(y);
+    });
+
+    return Array.from(yearsSet).sort((a, b) => a - b);
+}
 
         function populateYearAndMonthSelects(selectedYear, selectedMonth) {
             const yearSelect = document.getElementById('year-select');
@@ -2987,30 +2991,43 @@
         }
 
         let lastObservedDayKey = "";
-        function startMidnightVacationWatcher() {
-            const getDayKey = () => {
-                const d = new Date(getUnifiedTime());
-                return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-            };
-            lastObservedDayKey = getDayKey();
+let lastObservedYear = null;
 
-            setInterval(() => {
-                const nowKey = getDayKey();
-                if (nowKey !== lastObservedDayKey) {
-                    lastObservedDayKey = nowKey;
-                    initMonthSelector();
-                    updateQuickTodayTotalView();
-                    markAllTabsDirty();
-                    if (activeTabId === 'daily') {
-                        initDailyTable();
-                        dirtyTabs.daily = false;
-                    } else if (activeTabId === 'reports') {
-                        updateReports();
-                        dirtyTabs.reports = false;
-                    }
-                }
-            }, 30000);
+function startMidnightVacationWatcher() {
+    const getDayKey = () => {
+        const d = new Date(getUnifiedTime());
+        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    };
+    const nowDate = new Date(getUnifiedTime());
+    lastObservedDayKey = getDayKey();
+    lastObservedYear = nowDate.getFullYear();
+
+    setInterval(() => {
+        const now = new Date(getUnifiedTime());
+        const nowKey = getDayKey();
+        const nowYear = now.getFullYear();
+
+        if (nowKey !== lastObservedDayKey) {
+            const yearChanged = nowYear !== lastObservedYear;
+            lastObservedDayKey = nowKey;
+            lastObservedYear = nowYear;
+
+            initMonthSelector();
+            updateQuickTodayTotalView();
+            markAllTabsDirty();
+
+            if (yearChanged) {
+                loadMonthDataToUI();
+            } else if (activeTabId === 'daily') {
+                initDailyTable();
+                dirtyTabs.daily = false;
+            } else if (activeTabId === 'reports') {
+                updateReports();
+                dirtyTabs.reports = false;
+            }
         }
+    }, 30000);
+}
 
         function exportData() {
             const dataToExport = { allMonthsData: allMonthsData, adminPassword: adminPassword, devicesOrder: devices };
