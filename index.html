@@ -514,22 +514,10 @@
     </div>
 
     <div class="month-selector-bar">
-        <div>
-            <span style="font-size: 1.1rem; font-weight: bold; color: var(--accent);">📅 اختر الشهر المطلوب: </span>
-            <select id="month-select" onchange="changeActiveMonth()">
-                <option value="2026-1">يناير 2026</option>
-                <option value="2026-2">فبراير 2026</option>
-                <option value="2026-3">مارس 2026</option>
-                <option value="2026-4">أبريل 2026</option>
-                <option value="2026-5">مايو 2026</option>
-                <option value="2026-6">يونيو 2026</option>
-                <option value="2026-7">يوليو 2026</option>
-                <option value="2026-8">أغسطس 2026</option>
-                <option value="2026-9">سبتمبر 2026</option>
-                <option value="2026-10">أكتوبر 2026</option>
-                <option value="2026-11">نوفمبر 2026</option>
-                <option value="2026-12">ديسمبر 2026</option>
-            </select>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size: 1.1rem; font-weight: bold; color: var(--accent);">📅 اختر السنة والشهر: </span>
+            <select id="year-select" onchange="changeActiveYear()"></select>
+            <select id="month-select" onchange="changeActiveMonth()"></select>
         </div>
         <div>
             <span style="font-size: 0.9rem; color: var(--text-color);">📐 عرض الأجهزة: </span>
@@ -730,7 +718,7 @@
                 <div class="money-display" id="net-monthly-profit">0 ج.م</div>
             </div>
             <div class="card" style="text-align:center; grid-column: 1 / -1; background: var(--card-bg); border: 2px solid var(--accent);">
-                <h3 style="color: var(--accent); font-size: 1.5rem;">🌟 إجمالي صافي أرباح السنة كاملة (2026)</h3>
+                <h3 id="year-report-title" style="color: var(--accent); font-size: 1.5rem;">🌟 إجمالي صافي أرباح السنة كاملة</h3>
                 <div class="money-display" id="year-total-profit" style="font-size: 2.5rem;">0 ج.م</div>
                 <p style="color:#94a3b8; margin-top:5px;">(مجموع صافي أرباح جميع شهور السنة مجمعة)</p>
             </div>
@@ -781,7 +769,7 @@
         </div>
 
         <div class="accordion-header" id="header-yearly-summary" onclick="toggleAccordion('yearly-summary-content', 'header-yearly-summary')">
-            <span>📑 ملخص إيرادات وأرباح شهور السنة (2026)</span>
+            <span id="yearly-summary-title">📑 ملخص إيرادات وأرباح شهور السنة</span>
             <span class="arrow-icon">▼</span>
         </div>
         <div id="yearly-summary-content" class="accordion-content">
@@ -846,7 +834,7 @@
         let cardDisplayOrder = [];
         let runSeqCounter = 0;
         let allMonthsData = {};
-        let currentActiveMonthKey = "2026-10";
+        let currentActiveMonthKey = "2027-1";
         let masterAlarmInterval = null; 
         let audioCtx = null;
         let adminPassword = "1234";
@@ -860,6 +848,35 @@
             dirtyTabs.inventory = true;
             dirtyTabs.finance = true;
             dirtyTabs.reports = true;
+        }
+
+        function getAvailableYears(anchorYear) {
+            const yearsSet = new Set([2026, anchorYear, anchorYear + 1]);
+            Object.keys(allMonthsData || {}).forEach(key => {
+                const y = parseInt(String(key).split('-')[0], 10);
+                if (!isNaN(y) && y >= 2020 && y <= 2100) yearsSet.add(y);
+            });
+            return Array.from(yearsSet).sort((a, b) => a - b);
+        }
+
+        function populateYearAndMonthSelects(selectedYear, selectedMonth) {
+            const yearSelect = document.getElementById('year-select');
+            const monthSelect = document.getElementById('month-select');
+            if (!yearSelect || !monthSelect) return;
+
+            const years = getAvailableYears(selectedYear);
+            yearSelect.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+            yearSelect.value = String(years.includes(selectedYear) ? selectedYear : years[years.length - 1]);
+
+            monthSelect.innerHTML = monthNames
+                .map((name, idx) => `<option value="${yearSelect.value}-${idx + 1}">${name} ${yearSelect.value}</option>`)
+                .join('');
+
+            const targetKey = `${yearSelect.value}-${selectedMonth}`;
+            monthSelect.value = targetKey;
+            if (!monthSelect.value) {
+                monthSelect.value = `${yearSelect.value}-1`;
+            }
         }
 
         function ensureCardDisplayOrder() {
@@ -889,14 +906,12 @@
             }
         }
 
-        // هل الجهاز له جلسة مفتوحة فعلاً (شغال أو موقوف مؤقتاً ولم ينتهِ)؟
         function hasActiveSession(devId) {
             const t = timerData[devId];
             if (!t || t.isFinished) return false;
             return Boolean(t.startTime > 0 || t.isPaused || (t.seconds || 0) > 0);
         }
 
-        // الكارت يُعامل كشغال طالما جلسته مفتوحة (سواء يعمل الآن أو موقوف مؤقتاً)
         function isCardActivelyRunning(devId) {
             return hasActiveSession(devId);
         }
@@ -917,7 +932,6 @@
             }
         }
 
-        // يُستدعى فقط عند بدء تشغيل جهاز جديد: يوضع في نهاية مجموعة الأجهزة الشغالة (بعد آخر جهاز شغال)
         function recordDeviceRunOrder(devId) {
             ensureCardDisplayOrder();
 
@@ -1122,19 +1136,24 @@
             const year = now.getFullYear();
             const month = now.getMonth() + 1;
             currentActiveMonthKey = `${year}-${month}`;
+            populateYearAndMonthSelects(year, month);
+        }
 
-            const select = document.getElementById('month-select');
-            if (select) {
-                select.value = currentActiveMonthKey;
-                if (!select.value) {
-                    currentActiveMonthKey = "2026-10";
-                    select.value = currentActiveMonthKey;
-                }
-            }
+        function changeActiveYear() {
+            const yearSelect = document.getElementById('year-select');
+            const monthSelect = document.getElementById('month-select');
+            if (!yearSelect || !monthSelect) return;
+
+            const year = parseInt(yearSelect.value, 10);
+            const currentMonth = parseInt((currentActiveMonthKey.split('-')[1] || '1'), 10) || 1;
+            populateYearAndMonthSelects(year, currentMonth);
+            currentActiveMonthKey = monthSelect.value;
+            loadMonthDataToUI();
         }
 
         function changeActiveMonth() {
             const select = document.getElementById('month-select');
+            if (!select) return;
             currentActiveMonthKey = select.value;
             loadMonthDataToUI();
         }
@@ -1643,7 +1662,6 @@
             updateLiveBill(devId);
         }
 
-        // يضاف بعد آخر جهاز شغال إذا كان جهازاً جديداً؛ وإن كان شغالاً أو موقوفاً مؤقتاً يبقى في مكانه
         function startStopwatch(devId) {
             syncInputsMemoryOnly(devId);
             let t = timerData[devId];
@@ -1677,7 +1695,6 @@
             saveDeviceSession(devId);
         }
 
-        // يضاف بعد آخر جهاز شغال إذا كان جهازاً جديداً؛ وإن كان شغالاً أو موقوفاً مؤقتاً يبقى في مكانه
         function startCountdown(devId) {
             syncInputsMemoryOnly(devId);
             let t = timerData[devId];
@@ -1826,7 +1843,6 @@
             } catch (e) {}
         }
 
-        // الإيقاف المؤقت والاستئناف يحافظان على مكان الكارت دون تحريكه كجلسة جديدة
         function stopTimer(devId) {
             let t = timerData[devId];
             if (!t) return;
@@ -2665,12 +2681,18 @@
                 breakdownBody.innerHTML = breakdownHTML;
             }
 
+            const selectedReportYear = parseInt((currentActiveMonthKey.split('-')[0] || new Date(getUnifiedTime()).getFullYear()), 10);
+            const yearTitleElem = document.getElementById('year-report-title');
+            if (yearTitleElem) yearTitleElem.innerText = `🌟 إجمالي صافي أرباح السنة كاملة (${selectedReportYear})`;
+            const yearlySummaryTitleElem = document.getElementById('yearly-summary-title');
+            if (yearlySummaryTitleElem) yearlySummaryTitleElem.innerText = `📑 ملخص إيرادات وأرباح شهور السنة (${selectedReportYear})`;
+
             let yearTotalProfit = 0;
             let summaryBody = document.getElementById('yearly-summary-body');
             if (summaryBody) {
                 let summaryHTML = '';
                 for (let m = 1; m <= 12; m++) {
-                    let mKey = `2026-${m}`;
+                    let mKey = `${selectedReportYear}-${m}`;
                     let mObj = allMonthsData[mKey] || { dailyData: {}, expensesCount: 0, financeRecords: [] };
                     let mIncome = 0;
                     let mExpenses = 0;
@@ -2694,7 +2716,7 @@
 
                     summaryHTML += `
                         <tr>
-                            <td><b>${monthNames[m-1]} 2026</b></td>
+                            <td><b>${monthNames[m-1]} ${selectedReportYear}</b></td>
                             <td style="color:var(--accent); font-weight:bold;">${mIncome} ج.م</td>
                             <td style="color:#ef4444; font-weight:bold;">${mExpenses} ج.م</td>
                             <td style="color:#fbbf24; font-weight:bold;">${mVacStats.vacationCount} يوم</td>
@@ -2713,6 +2735,11 @@
         }
 
         function loadMonthDataToUI() {
+            const [yStr, mStr] = currentActiveMonthKey.split('-');
+            const yNum = parseInt(yStr, 10) || new Date(getUnifiedTime()).getFullYear();
+            const mNum = parseInt(mStr, 10) || 1;
+            populateYearAndMonthSelects(yNum, mNum);
+
             markAllTabsDirty();
             updateQuickTodayTotalView();
 
